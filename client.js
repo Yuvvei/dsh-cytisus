@@ -56,7 +56,7 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
 .cytisus-history-tabs button[aria-pressed=true]{background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-brand-primary,#315ce8);font-weight:650}
 .cytisus-history-list{display:grid;gap:8px}
 .cytisus-history-empty{margin:20px 0;text-align:center;color:var(--dsw-alias-label-secondary,#526179)}
-.cytisus-thread{min-width:0;padding:9px 10px 6px;border:1px solid var(--dsw-alias-border-l2,#e1e6ef);border-radius:10px}
+.cytisus-thread{position:relative;min-width:0;padding:9px 10px 6px;border:1px solid var(--dsw-alias-border-l2,#e1e6ef);border-radius:10px}
 .cytisus-thread[data-current]{border-color:var(--dsw-alias-brand-primary,#315ce8);background:var(--dsw-alias-bg-layer-2,#f3f6fd)}
 .cytisus-thread .cytisus-thread-title,.cytisus-thread summary{display:block;width:100%;padding:0;text-align:left;font-size:13px;font-weight:650;cursor:pointer}
 .cytisus-thread summary{display:list-item}
@@ -64,7 +64,8 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
 .cytisus-thread-preview{margin:0;color:var(--dsw-alias-label-secondary,#526179)}
 .cytisus-thread-title,.cytisus-thread-preview{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cytisus-thread summary{overflow-wrap:anywhere}
-.cytisus-thread-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px;margin-top:4px}
+.cytisus-thread-title::after{content:'';position:absolute;inset:0}
+.cytisus-thread-actions{position:relative;display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px;margin-top:4px}
 .cytisus-thread-actions button:last-child:hover{color:var(--dsw-alias-label-danger,#a03333)}
 .cytisus-archived-turns{margin-top:10px}
 .cytisus-turn{max-width:100%;margin:0 0 16px;overflow-wrap:anywhere;line-height:1.65;color:var(--dsw-alias-label-primary,#344155)}
@@ -368,7 +369,7 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
         let composer;
         try{composer=getInput(session?.key);}catch{return;}
         if(!composer)return;
-        const key=JSON.stringify([session?.key,binding.projectId,binding.runId,binding.role]);
+        const key=JSON.stringify([session?.key,binding.projectId,binding.runId,binding.role,current.id]);
         const previous=composer.state.getSnapshot()?.draft??'';
         composer.setDraft(drafts.current.get(key)??'');
         return()=>{
@@ -377,7 +378,7 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
           else drafts.current.delete(key);
           composer.setDraft(previous);
         };
-      },[canChat,binding,session?.key,getInput]);
+      },[canChat,binding,current?.id,session?.key,getInput]);
       const newThread=()=>({id:crypto.randomUUID(),role:binding.role,runId:binding.runId,messages:[],title:'新会话'});
       const exchange=React.useCallback(data=>new Promise((resolve,reject)=>{
         const channel=new MessageChannel();
@@ -397,7 +398,8 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
         const key='cytisus:expert-chats:'+projectId;
         const selectTask=value=>{
           const matches=item=>!item.archived&&item.role===role&&(item.runId??null)===runId;
-          const existing=value?.items.find(item=>item.id===value.active&&matches(item))??value?.items.find(matches);
+          const existing=value?.items.find(item=>item.id===binding.threadId&&matches(item))
+            ??value?.items.find(item=>item.id===value.active&&matches(item))??value?.items.find(matches);
           if(existing)return {...value,active:existing.id};
           const next=newThread();
           return {projectId,active:next.id,items:[next,...(value?.items??[]).filter(item=>item.messages.length)]};
@@ -447,7 +449,7 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
       });
       const resetView=()=>{
         setHistory(null);setResult(null);
-        try{getInput(session?.key)?.setDraft('');}catch{/* no native input yet */}
+        setProgress(null);
       };
       const startNew=()=>{
         if(!canChat||pending.current)return;
@@ -457,6 +459,10 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
       };
       const manage=(item,action)=>{
         if(pending.current)return;
+        if(action==='open'&&(item.runId!==binding.runId||item.role!==binding.role)){
+          post({type:'cytisus:open-thread',projectId:chats.projectId,threadId:item.id,runId:item.runId,role:item.role});
+          return;
+        }
         if(action==='delete'&&!window.confirm('永久删除这条会话？'))return;
         if(action==='clear'&&!window.confirm('清空当前会话的消息？'))return;
         setChats(value=>{
@@ -523,7 +529,7 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
           const data=event.data;
           if(data?.type==='cytisus:expert-workspace'&&typeof data.projectId==='string'){
             const valid=typeof data.runId==='string'&&data.runId&&Object.hasOwn(experts,data.role);
-            const next={projectId:data.projectId,runId:valid?data.runId:null,role:valid?data.role:null};
+            const next={projectId:data.projectId,runId:valid?data.runId:null,role:valid?data.role:null,threadId:data.threadId};
             if(binding&&binding.projectId===next.projectId&&binding.runId===next.runId&&binding.role===next.role)return;
             clearTimeout(pending.current?.timer);pending.current?.port.postMessage({type:'pause'});
             pending.current?.port.close();pending.current=null;setPausing(false);setWaiting(false);
@@ -601,7 +607,7 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
         visibleThreads.length?h('div',{className:'cytisus-history-list'},visibleThreads.map(item=>{
           const selected=item.id===current?.id;
           return h('article',{key:item.id,className:'cytisus-thread','data-current':selected||undefined},
-            item.archived||item.runId!==binding?.runId||item.role!==binding?.role?h('details',null,h('summary',null,item.title),
+            item.archived||!item.runId?h('details',null,h('summary',null,item.title),
               h('div',{className:'cytisus-archived-turns'},item.messages.map((message,index)=>
                 h(ChatTurn,{key:index,type:message.type,role:message.role},message.text)))):
               h('button',{type:'button',className:'cytisus-thread-title',disabled:waiting,'aria-current':selected,

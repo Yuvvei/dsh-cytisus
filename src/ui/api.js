@@ -50,17 +50,6 @@ export async function downloadBlob(blob,name){
   if(window.webkit?.messageHandlers?.saveFile){const base64=await readFileBase64(blob);window.webkit.messageHandlers.saveFile.postMessage({name,base64,mimeType:blob.type});return;}
   const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-export async function saveResearchZip(runId,expectedRevision,names){
-  if(!token)throw new Error('请从 Cytisus 打开本地项目。');
-  const response=await fetch('/api/toolkits/zip',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-    body:JSON.stringify({runId,expectedRevision,packageScope:'reader',names})});
-  if(!response.ok){
-    const body=await response.json().catch(()=>null);
-    throw new Error(body?.error?.message||'ZIP 生成失败。');
-  }
-  const blob=await response.blob();
-  return saveReportBlob(blob,'Cytisus-读者复核包.zip');
-}
 export async function saveAIDraft(runId,draftId,expectedRevision,format){
   if(!token)throw new Error('请从 Cytisus 打开本地项目。');
   const response=await fetch('/api/research-runs/'+encodeURIComponent(runId)+'/ai-report/export',{

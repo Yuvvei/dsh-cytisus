@@ -76,7 +76,7 @@ export async function createWorkflow({dataDir,domain}) {
   const state=()=>domain.getState();
   const publicRecord=(record,project=domain.getProject())=>{
     const value=clone(record);
-    value.approvalLocation='Cytisus 项目菜单 → Agent 操作审批';
+    value.approvalLocation='Cytisus AI 回执 → Agent 操作审批';
     if(['pending','approved'].includes(value.status)&&(containsRetiredMatrix(value)||containsAgentMemoWrite(value)||containsRemovedCoding(value)||value.operations?.some(item=>item.action==='restore_backup')))value.status='unavailable';
     else if(['pending','approved'].includes(value.status)){
       if(Date.parse(value.expiresAt)<=Date.now())value.status='expired';

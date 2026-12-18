@@ -479,6 +479,9 @@ export async function startServer({dataDir=DEFAULT_DATA_DIR,port=0,uiDir=resolve
           const {outputDirectory,...options}=body;
           const {names,...inputs}=body;
           if(outputDirectory!==undefined)requireUi();
+          if(ui&&!zip&&(typeof outputDirectory!=='string'||!outputDirectory.trim())){
+            throw fail('INVALID_TOOLKIT_DIRECTORY','请先选择研究包的保存位置。');
+          }
           const parsed=exportToolkitSchema.safeParse(zip?inputs:options);
           if(!parsed.success)throw fail('INVALID_RESEARCH_INPUT','导出须提供runId与当前expectedRevision。');
           const {runId,expectedRevision,visualizations,reportStyle,packageScope}=parsed.data;

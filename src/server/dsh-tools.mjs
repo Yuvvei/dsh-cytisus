@@ -33,7 +33,7 @@ const approvalId=z.uuid();
 const approvalSummary=item=>({
   id:item.id,projectId:item.projectId,projectName:item.projectName,title:item.title,status:item.status,
   revision:item.revision,expiresAt:item.expiresAt,operationCount:item.operations.length,
-  approvalLocation:'Cytisus 项目菜单 → Agent 操作审批',...(item.renewedFrom?{renewedFrom:item.renewedFrom}:{})
+  approvalLocation:'Cytisus AI 回执 → Agent 操作审批',...(item.renewedFrom?{renewedFrom:item.renewedFrom}:{})
 });
 
 function paged(items,{offset,limit}){return {items:items.slice(offset,offset+limit),total:items.length,offset,limit,hasMore:offset+limit<items.length,nextOffset:offset+limit<items.length?offset+limit:null};}
@@ -239,7 +239,7 @@ export function createDshTools(dataDir) {
     const r=await request('/api/approvals',{method:'POST',body:args,timeout:60000});return {data:r.result,revision:r.revision};
   },{readOnly:false,idempotent:false});
   register('list_approvals','查询操作授权状态','读取本项目待审核、已批准、失效或已执行的精确操作清单。Agent不能通过此工具批准自己。',schemaObject({...page}),z.unknown(),async(args)=>{const r=await request('/api/approvals');return {data:paged(r.result.items,args),revision:r.revision};});
-  register('get_approval','查询指定审批摘要','按 ID 获取当前项目的审批状态、有效期。在项目菜单的「Agent 操作审批」中核对。',schemaObject({approvalId}),z.unknown(),async({approvalId})=>{
+  register('get_approval','查询指定审批摘要','按 ID 获取当前项目的审批状态、有效期。在「AI 回执」的「Agent 操作审批」中核对。',schemaObject({approvalId}),z.unknown(),async({approvalId})=>{
     const r=await request('/api/approvals/'+approvalId);return {data:approvalSummary(r.result),revision:r.revision};
   });
   register('renew_approval','重新申请已过期的编码审批','仅在原项目与版本未变化时复用原批次。返回新的待审申请，用户必须重新批准。同一原申请重复续期返回同一记录。',schemaObject({approvalId,expectedRevision:revision}),z.unknown(),async({approvalId,expectedRevision})=>{

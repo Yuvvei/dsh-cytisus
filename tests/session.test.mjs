@@ -117,3 +117,23 @@ test('independent layer writes obey session freeze and resume after cancellation
   assert.equal((await write(app.runtime.uiToken)).status,200);
   assert.ok(app.domain.validateProject(app.domain.exportProject()));
 });
+
+test('workbench exports require a destination and agent requests cannot choose paths',async t=>{
+  const dataDir=await mkdtemp(resolve(tmpdir(),'cytisus-destination-'));
+  t.after(()=>rm(dataDir,{recursive:true,force:true}));
+  const app=await startServer({dataDir,uiDir:dataDir});
+  t.after(()=>app.close());
+  const exportPackage=async(token,packageScope,outputDirectory)=>{
+    const response=await fetch(new URL('/api/toolkits/export',app.url),{
+      method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+      body:JSON.stringify({runId:randomUUID(),expectedRevision:0,packageScope,outputDirectory})
+    });
+    return (await response.json()).error.code;
+  };
+  for(const scope of ['reader','research']){
+    for(const path of [undefined,'','   ']){
+      assert.equal(await exportPackage(app.runtime.uiToken,scope,path),'INVALID_TOOLKIT_DIRECTORY');
+    }
+    assert.equal(await exportPackage(app.runtime.agentToken,scope,dataDir),'FORBIDDEN_CHANNEL');
+  }
+});

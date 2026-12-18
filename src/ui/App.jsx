@@ -13,7 +13,7 @@ import {CodeDetails} from './CodeDetails.jsx';
 import {inlineCss,paragraphCss,textLines} from '../shared/document-formatting.mjs';
 import {CodeGuidance,confirmDiscardSuggestionDraft} from './SuggestionReview.jsx';
 import {CodingReviewPanel} from './CodebookReview.jsx';
-import {TaskCodebookShelf,TaskCodingDetails,useResearchCodebook,selectResearchCodingTask} from './TaskCodebookShelf.jsx';
+import {TaskCodebookShelf,TaskCodingDetails,useResearchCodebook,codingTasks,selectResearchCodingTask} from './TaskCodebookShelf.jsx';
 import {SceneInspector} from './Scenes.jsx';
 import {codingQuestion} from '../shared/coding-question.mjs';
 
@@ -475,6 +475,7 @@ export function App(){
   useEffect(()=>{
     if(researchExperts&&window.parent!==window)return followCodingProgress(projectId,request);
   },[researchExperts,projectId]);
+  const requestedChat=useRef(null);
   const showCodingReview=(runId,concrete=false)=>{
     if(!selectResearchCodingTask(projectId,runId))return;
     setInspectorVisibility(false);
@@ -485,13 +486,35 @@ export function App(){
     if(!researchExperts||window.parent===window)return;
     const task=ready&&codingTask.loaded?codingTask.run:null;
     const role=task?(task.protocol.assistant??'qualitative'):null;
-    const publishWorkspace=()=>window.parent.postMessage({type:'cytisus:expert-workspace',projectId,
-      runId:task?.id??null,role},'*');
+    const lookup=new AbortController();
+    const publishWorkspace=()=>{
+      const target=requestedChat.current;
+      const threadId=task&&target?.projectId===projectId&&target.runId===task.id&&target.role===role
+        ?target.threadId:null;
+      if(codingTask.loaded)requestedChat.current=null;
+      window.parent.postMessage({type:'cytisus:expert-workspace',projectId,
+        runId:task?.id??null,role,threadId},'*');
+    };
     publishWorkspace();
     const listener=async event=>{
       if(event.source!==window.parent)return;
       const data=event.data;
       if(data?.type==='cytisus:dsh-session'){publishWorkspace();return;}
+      if(data?.type==='cytisus:open-thread'&&data.projectId===projectId){
+        if(!task||dialog||documentEdit||busy||codebookRunning){
+          notify('请先结束当前操作并关闭弹窗，再切换研究任务。');return;
+        }
+        try{
+          const runs=await codingTasks(lookup.signal,data.runId);
+          if(lookup.signal.aborted||stateRef.current.project.id!==projectId)return;
+          const next=runs.find(run=>run.id===data.runId);
+          if(!next||(next.protocol.assistant??'qualitative')!==data.role){
+            notify('原研究任务已归档、已删除或助手已变更，无法继续此会话。');return;
+          }
+          if(selectResearchCodingTask(projectId,next.id))requestedChat.current=data;
+        }catch(error){if(!lookup.signal.aborted)notify(errorMessage(error));}
+        return;
+      }
       if(data?.type==='cytisus:chats'&&event.ports[0]&&data.projectId===projectId){
         const channel=event.ports[0];
         try{
@@ -529,12 +552,12 @@ export function App(){
       finally{port.close();}
     };
     window.addEventListener('message',listener);
-    return()=>window.removeEventListener('message',listener);
-  },[projectId,ready,locateReportEvidence,codingTask.loaded,codingTask.run?.id,codingTask.run?.protocol.assistant]);
+    return()=>{lookup.abort();window.removeEventListener('message',listener)};
+  },[projectId,ready,dialog,documentEdit,busy,codebookRunning,notify,locateReportEvidence,codingTask.loaded,codingTask.run?.id,codingTask.run?.protocol.assistant]);
   const affectedResearchRuns=dialog?.type==='delete-document'
     ? state.memos.filter(memo=>researchUsesDocument(memo,dialog.doc.id)).length : 0;
   const workbench=<div className={dshWorkbench?"app-shell dsh-workbench":"app-shell"}><input hidden type="file" ref={fileInput} multiple accept=".txt,.md,.markdown,.csv,.json,.docx,.pdf" aria-label="导入研究文件" onChange={e=>importFiles([...e.target.files])}/><input hidden type="file" ref={projectInput} accept=".cytis,.json" aria-label="打开工作台项目" onChange={e=>openFile(e.target.files[0])}/>
-    <header className="app-header" inert={Boolean(documentEdit)}><div className="brand"><Brand/><div><strong>Cytisus</strong><span>定性分析 · Agent 工作台</span></div></div><div className="project-switch"><button aria-label={`项目菜单：${state.project.name}`} title={state.project.name} onClick={()=>setProjectMenu(!projectMenu)}><span>{state.project.name}</span><Icon name="chevron" size={14}/></button>{projectMenu?<div className="project-menu"><button onClick={()=>{setProjectMenu(false);setDialog({type:'rename'})}}>修改项目名称</button><button disabled={codebookRunning} onClick={()=>{setProjectMenu(false);projectInput.current.click()}}>打开工作台项目</button><button disabled={codebookRunning} onClick={()=>{setProjectMenu(false);setDialog({type:'new'})}}>新建空白项目</button>{dshWorkbench?<button onClick={()=>{setProjectMenu(false);setDialog({type:'storage'})}}>插件数据文件夹</button>:null}<button disabled={!ready} onClick={()=>{setProjectMenu(false);setDialog({type:'controls'})}}>Agent 操作审批</button></div>:null}</div><div className="header-actions">{dshWorkbench?<Button icon="folder" aria-label="资料与码本" onClick={()=>setSourceShelf(shown=>!shown)}>资料与码本</Button>:null}<Button icon="folder" disabled={!ready} onClick={()=>setDialog({type:'workflow'})}>{dshWorkbench?'研究':'研究工具包'}</Button><Button icon="chart" disabled={!ready} onClick={()=>setDialog({type:'analysis',tab:'overview'})}>分析</Button>{dshWorkbench?<Button icon="history" aria-label="AI 回执" title="AI 回执" disabled={!ready} onClick={()=>setDialog({type:'ai-receipts'})}>AI 回执</Button>:null}<Button icon="undo" disabled={busy||!ready||codebookRunning} onClick={()=>act('undo',{},'已撤销上一步内容修改')}>回退</Button><Button icon="export" disabled={!ready||busy} onClick={exportProject}>导出项目</Button></div></header>
+    <header className="app-header" inert={Boolean(documentEdit)}><div className="brand"><Brand/><div><strong>Cytisus</strong><span>定性分析 · Agent 工作台</span></div></div><div className="project-switch"><button aria-label={`项目菜单：${state.project.name}`} title={state.project.name} onClick={()=>setProjectMenu(!projectMenu)}><span>{state.project.name}</span><Icon name="chevron" size={14}/></button>{projectMenu?<div className="project-menu"><button onClick={()=>{setProjectMenu(false);setDialog({type:'rename'})}}>修改项目名称</button><button disabled={codebookRunning} onClick={()=>{setProjectMenu(false);projectInput.current.click()}}>打开工作台项目</button><button disabled={codebookRunning} onClick={()=>{setProjectMenu(false);setDialog({type:'new'})}}>新建空白项目</button>{dshWorkbench?<button onClick={()=>{setProjectMenu(false);setDialog({type:'storage'})}}>插件数据文件夹</button>:null}</div>:null}</div><div className="header-actions">{dshWorkbench?<Button icon="folder" aria-label="资料与码本" onClick={()=>setSourceShelf(shown=>!shown)}>资料与码本</Button>:null}<Button icon="folder" disabled={!ready} onClick={()=>setDialog({type:'workflow'})}>{dshWorkbench?'研究':'研究工具包'}</Button><Button icon="chart" disabled={!ready} onClick={()=>setDialog({type:'analysis',tab:'overview'})}>分析</Button>{dshWorkbench?<Button icon="history" aria-label="AI 回执" title="AI 回执" disabled={!ready} onClick={()=>setDialog({type:'ai-receipts'})}>AI 回执</Button>:null}<Button icon="undo" disabled={busy||!ready||codebookRunning} onClick={()=>act('undo',{},'已撤销上一步内容修改')}>回退</Button><Button icon="export" disabled={!ready||busy} onClick={exportProject}>导出项目</Button></div></header>
     {error?<div className="connection-error" role="alert"><Icon name="info" size={17}/>{error}<button onClick={()=>refresh().catch(e=>notify(e.message))}>重新连接</button></div>:null}
     {importReport?<section className="import-result" role="status">
       <div><strong>成功导入 {importReport.imported} 份，{importReport.failures.length} 份需要检查</strong>
@@ -567,7 +590,7 @@ export function App(){
     {workflowVisible||codebookRunning?<div hidden={!workflowVisible}><ResearchWorkflowDialog visible={workflowVisible} codebookRunning={codebookRunning} onGenerationChange={setCodebookRunning} key={projectId} state={state} guided={dshWorkbench} researchExperts={researchExperts} assistantRole={codingTask.run?.protocol.assistant??'qualitative'}
  onOpenCodingReview={showCodingReview} onClose={close} onToast={notify} onLocate={locateReportEvidence} onRefresh={refresh}/></div>:null}
     {dialog?.type==='storage'?<Dialog title="插件数据文件夹" onClose={close}><StorageFolder notify={notify}/></Dialog>:null}
-    {dialog?.type==='ai-receipts'?<Dialog title="AI 回执" onClose={close} wide><AIReceipts notify={notify}/></Dialog>:null}
+    {dialog?.type==='ai-receipts'?<Dialog title="AI 回执" onClose={close} wide><button className="button" onClick={()=>setDialog({type:'controls'})}>Agent 操作审批</button><AIReceipts notify={notify}/></Dialog>:null}
     {dialog?.type==='analysis'?<AnalysisDialog key={`analysis:${analysisRunId||'project'}`} state={codingState} researchRunId={analysisRunId} researchTaskTitle={codingTask.run?.title||''} onClose={close} onToast={notify} onAct={act} onCodingAct={(action,payload,message,expectedRevision)=>(dshWorkbench&&analysisRunId)?codingAction(action,payload,message,expectedRevision,analysisRunId):act(action,payload,message,expectedRevision)} onLocate={locate} busy={busy} initialTab={dialog.tab} selectedCode={inspectorMode==='code'?selectedCode:''} onOpenScene={openScene} onLocateScene={locateAnalysisSceneEvidence}/>:null}
     </Suspense>
     {dialog?.type==='open-project'?<Dialog title="打开工作台项目" onClose={close}><p>即将打开“{pendingProject?.project?.project?.name||'未命名项目'}”。</p><p className="notice">当前工作区会被替换。建议先导出当前项目；打开后也可通过“撤销”恢复原工作区。支持 .cytis 项目和旧版 JSON 项目。打开前会校验完整项目结构。</p><footer><Button onClick={exportProject}>先导出当前项目</Button><Button primary disabled={busy} onClick={confirmOpen}>确认打开</Button></footer></Dialog>:null}

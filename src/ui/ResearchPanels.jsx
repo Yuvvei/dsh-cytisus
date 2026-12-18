@@ -5,7 +5,7 @@ import {selectResearchCodingTask} from './TaskCodebookShelf.jsx';
 import {ResearchCodingLayer} from './ResearchCodingLayer.jsx';
 import React,{useCallback,useEffect,useMemo,useState} from 'react';
 import {Icon} from './icons.jsx';
-import {request,errorMessage,revealExport,copyText,saveResearchZip} from './api.js';
+import {request,errorMessage,revealExport,copyText} from './api.js';
 import {CompareCodebooks} from './CompareCodebooks.jsx';
 import {ResearchQuality,qualityFor,qualitySummary} from './ResearchQuality.jsx';
 import {ResearchBatches,ReportScopeNotice} from './ResearchBatches.jsx';
@@ -168,32 +168,6 @@ function ResearchEvidence({items,documents,onLocate,entries,activeEvidence,onEvi
   })}</details>;
 }
 
-function ResearchZipExport({run,disabled,onBusy}) {
-  const [selected,setSelected]=useState([]),[receipt,setReceipt]=useState('');
-  const save=async()=>{
-    setReceipt('');
-    onBusy(true);
-    try{
-      const result=await saveResearchZip(run.id,run.revision,selected);
-      setReceipt(({saved:'ZIP 已保存。',cancelled:'已取消保存。','download-started':'已发起浏览器下载。',
-        'too-large':'ZIP 超过原生保存大小上限。','write-failed':'写入失败，请核对目标位置。',
-        busy:'另一个保存窗口尚未关闭。','invalid-data':'保存数据无效。'})[result.reason]||'保存结果未知。');
-    }catch(error){setReceipt(errorMessage(error));}
-    finally{onBusy(false);}
-  };
-  return <fieldset className="report-source-group" disabled={disabled}>
-    <legend>保存读者复核 ZIP</legend>
-    {['研究分析报告.docx','报告引文索引.csv'].map(name=><label key={name}>
-      <input type="checkbox" checked={selected.includes(name)} onChange={event=>{
-        const checked=event.target.checked;
-        setSelected(items=>checked?[...items,name]:items.filter(item=>item!==name));
-      }}/> {name}
-    </label>)}
-    <button type="button" className="button" disabled={selected.length!==2} onClick={save}>保存 ZIP</button>
-    {receipt?<p role="status">{receipt}</p>:null}
-  </fieldset>;
-}
-
 const REJECTION_LABELS={
   anchor:'无法定位引文',question:'引用了采访者提问',boundary:'引文跨说话人或意义段',
   code:'未匹配已批准码本',evidence:'引文、关键短语或理由不完整',unknown:'未记录具体原因',
@@ -328,6 +302,7 @@ export function ResearchWorkflowDialog({state,onClose,onToast,onLocate,onRefresh
   useEffect(()=>{if(codebookRunning)return;let live=true;if(!selectedId){setRun(null);return;}setRun(current=>current?.id===selectedId?current:null);request('/api/research-runs/'+encodeURIComponent(selectedId)).then(body=>{if(live)setRun(resultOf(body))}).catch(error=>{if(live)setError(errorMessage(error))});return()=>{live=false}},[selectedId,state.project.id,state.project.revision,reload,codebookRunning]);
   const [destination,setDestination]=useState(null);
   const outputDirectory=destination?.runId===run?.id?destination?.path??'':'';
+  const exportPath=outputDirectory.trim();
   const setDirectory=path=>setDestination({runId:run.id,path});
   const chooseDirectory=async()=>{
     if(!run||exporting)return;
@@ -340,13 +315,13 @@ export function ResearchWorkflowDialog({state,onClose,onToast,onLocate,onRefresh
     finally{setExporting(false);}
   };
   const exportRun=async packageScope=>{
-    if(!run||exporting)return;
+    if(!run||exporting||!exportPath)return;
     setExporting(true);
     setError('');
     try{
       const result=resultOf(await request('/api/toolkits/export',{method:'POST',body:JSON.stringify({
         runId:run.id,expectedRevision:run.revision,packageScope,requestId:crypto.randomUUID(),
-        outputDirectory:outputDirectory||undefined,
+        outputDirectory:exportPath,
       })}));
       setExports(previous=>({...previous,[run.id]:result}));
       onToast(packageScope==='reader'?'读者复核包已导出并通过校验':'完整研究包已导出并通过校验');
@@ -654,21 +629,20 @@ export function ResearchWorkflowDialog({state,onClose,onToast,onLocate,onRefresh
         <div className="toolkit-location">
           <label>保存位置
             <input type="text" value={outputDirectory} disabled={exporting} autoComplete="off" spellCheck={false}
-              placeholder="默认导出目录，或粘贴文件夹的绝对路径" onChange={event=>setDirectory(event.target.value)}/>
+              placeholder="请选择文件夹或粘贴绝对路径" onChange={event=>setDirectory(event.target.value)}/>
           </label>
           <button type="button" className="button" disabled={exporting} onClick={chooseDirectory}>选择文件夹…</button>
-          {outputDirectory?<button type="button" className="text-button" disabled={exporting} onClick={()=>setDirectory('')}>恢复默认</button>:null}
+          {outputDirectory?<button type="button" className="text-button" disabled={exporting} onClick={()=>setDirectory('')}>清空</button>:null}
         </div>
-        <p className="muted small">两种研究包都会在所选位置新建独立文件夹。桌面交付和 ZIP 下载另行保存。</p>
+        <p className="muted small">请先选择保存位置。两种研究包都会在所选位置新建独立文件夹。</p>
         <div className="research-actions">
           {guided&&run.protocol.desktopDelivery?<button className="button" disabled={exporting} onClick={()=>deliver(run)}>交付到桌面</button>:null}
-          <button className="button primary" disabled={exporting} onClick={()=>exportRun('reader')}>导出读者复核包</button>
-          <button className="button" disabled={exporting} onClick={()=>{
-            if(window.confirm('完整研究包包含整个 .cytis 项目、未选入本次研究的资料和原始文件。确认导出到'+(outputDirectory||'默认导出目录')+'？')) exportRun('research');
+          <button className="button primary" disabled={exporting||!exportPath} onClick={()=>exportRun('reader')}>导出读者复核包</button>
+          <button className="button" disabled={exporting||!exportPath} onClick={()=>{
+            if(window.confirm('完整研究包包含整个 .cytis 项目、未选入本次研究的资料和原始文件。确认导出到'+exportPath+'？')) exportRun('research');
           }}>导出完整研究包</button>
           {exporting?<span role="status" className="muted small">正在生成并校验文件…</span>:null}
         </div>
-        <ResearchZipExport key={run.id+':'+run.revision} run={run} disabled={busy} onBusy={setExporting}/>
       </div>:null}
     </>:null}
     {exported?<section className="workflow-export" role="status"><h3>{exported.packageScope==='reader'?'读者复核包已保存':'完整研究包已保存'}</h3><p className="muted small">项目版本 {exported.revision} · 本目录的文件来自同一次快照。</p><p className="export-path">{exported.path}</p><ul>{(exported.files??[]).map((file,index)=><li key={file.path||index}>{file.name||file.path} <span className="muted small">{((file.bytes??0)/1024).toFixed(1)} KiB</span></li>)}</ul><div className="research-actions">{window.webkit?.messageHandlers?.revealExport?<button className="button" onClick={()=>revealExport(exported.path)}>在 Finder 中显示</button>:null}<button className="button" onClick={async()=>{try{await copyText(exported.path);onToast('已复制工具包路径')}catch(error){setError(errorMessage(error))}}}>复制文件夹路径</button></div></section>:null}
