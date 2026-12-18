@@ -42,6 +42,7 @@ async function unzip(path) {
 
 test('真实项目一次导出 Word 项目和独立图表并可重新导入', async t => {
   const f = await fixture(t);
+  f.run.protocol.topic = '课堂互动与教学参与';
   const output = await exportResearchToolkit({...f,reportStyle:'full'});
   assert.equal(output.projectId, f.portable.project.id);
   assert.equal(output.revision, f.expectedRevision);
@@ -81,6 +82,8 @@ test('真实项目一次导出 Word 项目和独立图表并可重新导入', as
   assert.equal(analyses[0].codeStats.reduce((n, c) => n + c.selected.referenceCount, 0), 2, 'pending suggestions excluded');
   const docx = await unzip(join(output.path, '研究分析报告.docx'));
   const xml = docx.get('word/document.xml');
+  assert.ok(xml.includes('研究主题') && xml.includes(f.run.protocol.topic));
+  assert.ok(xml.includes('研究论证、方法声明及最终结论由研究者决定'));
   for (const phrase of ['完整编码本', '逐码原文与归类依据', '主动提问', '未决问题与后续工作', '候选解释', '不计入正式统计', '行为主体是学生', '独立编码者复核', output.snapshotSha256.slice(0, 12), f.first.id, '反思性主题分析', '归纳编码', '可导出']) assert.ok(xml.includes(phrase), `Word includes ${phrase}`);
   for (const technical of [f.question.id, f.cooperation.id, output.snapshotSha256, 'thematic-reflexive', 'inductive', 'accepted-suggestion']) assert.ok(!xml.includes(technical), `Word avoids repeated technical field ${technical}`);
   const firstSource = f.portable.documents.find(d => d.id === f.first.id);
@@ -221,7 +224,7 @@ test('进程中断后的导出可以恢复且并发导出不会覆盖或移除�
   const stage = `.tmp-${randomUUID()}`;
   await mkdir(join(directory, stage));
   await writeFile(join(directory, stage, 'partial.docx'), 'incomplete');
-  const lock = join(directory, `.${hash('论文工具包_教学参与研究_toolkit-end-to-end_v' + f.expectedRevision)}.lock`);
+  const lock = join(directory, `.${hash('研究工具包_教学参与研究_toolkit-end-to-end_v' + f.expectedRevision)}.lock`);
   await writeFile(lock, JSON.stringify({ pid: 2147483647, stage, token: randomUUID() }), { mode: 0o600 });
   const results = await Promise.allSettled([exportResearchToolkit(f), exportResearchToolkit(f)]);
   assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
@@ -241,7 +244,7 @@ test('词频过滤规则升级后不重放旧版工具包，同版本重试可�
   const canonical = value => JSON.stringify(value,(_key,item)=>item && typeof item==='object' && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]])) : item);
   const oldHash=hash(canonical(visualizations)).slice(0,16);
   const parentPath=join(f.dataDir,'exports','toolkits');await mkdir(parentPath,{recursive:true});const parent=await realpath(parentPath);
-  const old=join(parent,`论文工具包_教学参与研究_toolkit-end-to-end_v${expectedRevision}_图示${oldHash}`);
+  const old=join(parent,`研究工具包_教学参与研究_toolkit-end-to-end_v${expectedRevision}_图示${oldHash}`);
   await mkdir(old);await writeFile(join(old,'旧文件保留.txt'),'旧版输出');
   const input={...f,portable,snapshot,expectedRevision,run,visualizations};
   const out=await exportResearchToolkit(input);
@@ -257,7 +260,7 @@ test('词频过滤规则升级后不重放旧版工具包，同版本重试可�
   assert.equal(await readFile(join(old,'旧文件保留.txt'),'utf8'),'旧版输出');
   const nonWord=[{kind:'wordtree',term:'学生'}];
   const noWord=await exportResearchToolkit({...f,portable,snapshot,expectedRevision,run,visualizations:nonWord});
-  assert.equal(noWord.path,join(parent,`论文工具包_教学参与研究_toolkit-end-to-end_v${expectedRevision}_图示${hash(canonical(nonWord)).slice(0,16)}_文本_精简`));
+  assert.equal(noWord.path,join(parent,`研究工具包_教学参与研究_toolkit-end-to-end_v${expectedRevision}_图示${hash(canonical(nonWord)).slice(0,16)}_文本_精简`));
 });
 
 test('精简 Word 保留引文索引，历史矩阵只留在可恢复的项目数据中',async t=>{

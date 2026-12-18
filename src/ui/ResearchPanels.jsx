@@ -383,7 +383,7 @@ export function ResearchWorkflowDialog({state,onClose,onToast,onLocate,onRefresh
       '请为当前 Cytisus 研究任务生成编码主题，调用 cytisus_prepare_research_coding。',
       'researchRunId='+run.id+'，expectedRevision='+run.revision+'。',
       '研究名称：'+run.title,
-      '论文主题：'+(run.protocol.topic||run.title),
+      '研究主题：'+(run.protocol.topic||run.title),
       '研究问题：'+run.protocol.question,
       '研究方法：'+RESEARCH_METHODS[run.protocol.method]+'；编码路径：'+RESEARCH_APPROACHES[run.protocol.approach]+'；分析单位：'+run.protocol.analysisUnit+'。',
       '仅使用本任务已勾选的资料与相关场景。我授权本次使用此 DeepSeek Harness 对话当前的模型处理这些资料。拟定主题后请提示我打开右侧「待确认 → 编码主题」。批准主题后，工作台将参考关联的场景继续执行具体编码。',

@@ -151,7 +151,7 @@ export function validateToolkitInput({ portable, snapshot, run, expectedRevision
     return { documentId: source.id, sha256: source.sha256, ranges, note: text(item.note, '阅读笔记') };
   });
   const report = { overview: text(rawReport.overview, '概述'), methodDescription: text(rawReport.methodDescription, '方法说明'), findings, unresolved, qualityNotes: list(rawReport.qualityNotes ?? [], '质量记录', 1000).map(note => text(note, '质量记录')), reflections: text(rawReport.reflections, '反思'), ...(sceneComparisonIds.length?{sceneComparisonIds}:{}), ...(frameworkCells?{frameworkCells}:{}) };
-  const normalizedRun = { id: runId, title: text(run.title, '任务名称', 200) || portable.project.name, protocol: { ...(protocol.topic?{topic:text(protocol.topic,'论文主题',2000)}:{}), question: text(protocol.question, '研究问题'), method: text(protocol.method, '研究方法', 2000), approach: text(protocol.approach, '编码路径', 2000), analysisUnit: text(protocol.analysisUnit, '分析单位', 2000), sourceIds: [...scopeIds].sort(cmp) }, stage: text(run.stage, '任务阶段', 200), reading, report };
+  const normalizedRun = { id: runId, title: text(run.title, '任务名称', 200) || portable.project.name, protocol: { ...(protocol.topic?{topic:text(protocol.topic,'研究主题',2000)}:{}), question: text(protocol.question, '研究问题'), method: text(protocol.method, '研究方法', 2000), approach: text(protocol.approach, '编码路径', 2000), analysisUnit: text(protocol.analysisUnit, '分析单位', 2000), sourceIds: [...scopeIds].sort(cmp) }, stage: text(run.stage, '任务阶段', 200), reading, report };
   const acceptedRationales = new Map();
   for (const suggestion of suggestions.values()) {
     if (suggestion.status==='accepted' && suggestion.rationale && !acceptedRationales.has(suggestion.codingId)) {
@@ -403,7 +403,7 @@ async function reportDocx(context, analysis, charts) {
     paragraph(`项目 ${portable.project.name}　版本 ${portable.project.revision}${concise?'':`　快照校验 ${snapshotSha256.slice(0,12)}`}`),
     paragraph(`项目文件保留完整项目 ${portable.documents.length} 份资料及 ${portable.codings.length} 条正式引用；本报告的分析和图表仅限指定的 ${scope.size} 份资料。`),
     heading('研究任务与资料范围'),
-    table(['项目', '记录'], [ ...(run.protocol.topic?[['论文主题',run.protocol.topic]]:[]), ['研究问题', short(run.protocol.question || '未填写',concise?350:10000)], ['方法', methodNames[run.protocol.method] || run.protocol.method || '未填写'], ['编码路径', approachNames[run.protocol.approach] || run.protocol.approach || '未填写'], ['分析单位', short(run.protocol.analysisUnit || '未填写',concise?200:10000)], ['任务阶段', stageNames[run.stage] || run.stage || '未记录'] ], [20, 80]),
+    table(['项目', '记录'], [ ...(run.protocol.topic?[['研究主题',run.protocol.topic]]:[]), ['研究问题', short(run.protocol.question || '未填写',concise?350:10000)], ['方法', methodNames[run.protocol.method] || run.protocol.method || '未填写'], ['编码路径', approachNames[run.protocol.approach] || run.protocol.approach || '未填写'], ['分析单位', short(run.protocol.analysisUnit || '未填写',concise?200:10000)], ['任务阶段', stageNames[run.stage] || run.stage || '未记录'] ], [20, 80]),
     ...paragraphs(run.report.overview && `候选概述　${short(run.report.overview,concise?600:15000)}`),
     heading('方法与阅读记录', 2), ...paragraphs(run.report.methodDescription && `${confirmed?'方法说明':'方法说明草稿'}　${short(run.report.methodDescription,concise?700:15000)}`, '尚未提交方法说明。'),
     paragraph('阅读记录反映已保存的处理范围，不证明独立研究者复核、理论饱和或成员核查。'),
@@ -440,7 +440,7 @@ async function reportDocx(context, analysis, charts) {
   }
   }
   if(concise)children.push(paragraph(`本正文为精简视图：展示至多12份资料、20个代码、4项发现、每项2条支持及1条反例、6项未决问题、3张图。实际共 ${scope.size} 份资料、${orderedCodes.length} 个代码、${run.report.findings.length} 项发现、${run.report.unresolved.length} 项未决问题；报告引文索引 CSV 保留所有发现与未决问题的引文。完整资料和编码见配套研究项目和附件。`));
-  children.push(heading('工具包继续使用说明'), paragraph('使用 Cytisus 打开同目录的研究项目 cytis 文件继续核查原文、修改编码和处理未决问题。图表目录保存与本报告一致的 SVG 和 PNG 文件。项目与图表的数据指纹记录在 metadata 清单中。'), paragraph('本工具包提供研究材料和候选解释，论文论证、方法声明及最终结论由研究者决定。'));
+  children.push(heading('工具包继续使用说明'), paragraph('使用 Cytisus 打开同目录的研究项目 cytis 文件继续核查原文、修改编码和处理未决问题。图表目录保存与本报告一致的 SVG 和 PNG 文件。项目与图表的数据指纹记录在 metadata 清单中。'), paragraph('本工具包提供研究材料和候选解释，研究论证、方法声明及最终结论由研究者决定。'));
   children.push(...evidenceAppendix(context.evidenceEntries, shown));
   return packReport(context, children);
 }
@@ -504,7 +504,7 @@ export async function exportResearchToolkit({ dataDir, portable, snapshot, run, 
   const wordRules = spec.some(item => item.kind === 'wordcloud') ? {stopCategoryVersion: STOP_CATEGORY_VERSION} : null;
   const visualizationKey = wordRules ? {visualizations: spec, ...wordRules} : spec;
   const aiDraftKey=reader&&context.run.stage==='ai-draft'?'_AI草稿_'+digest(context.run.report).slice(0,20):'';
-  const name = reader ? `读者复核包_${safeName(context.run.id,48)}_v${expectedRevision}${aiDraftKey}` : `论文工具包_${safeName(context.portable.project.name, 32)}_${safeName(context.run.id, 48)}_v${expectedRevision}${spec.length?`_图示${digest(visualizationKey).slice(0,16)}`:''}`;
+  const name = reader ? `读者复核包_${safeName(context.run.id,48)}_v${expectedRevision}${aiDraftKey}` : `研究工具包_${safeName(context.portable.project.name, 32)}_${safeName(context.run.id, 48)}_v${expectedRevision}${spec.length?`_图示${digest(visualizationKey).slice(0,16)}`:''}`;
   const target = join(directory, reader ? name : name+(reportStyle==='concise'?'_文本_精简':'_文本_完整'));
   const {exportedAt: _exportedAt,...stablePortable}=context.portable;
   const inputSha256=digest({portable:stablePortable,snapshot:context.snapshot,run:context.run,reportStyle:context.reportStyle,...(reader?{packageScope}:{}),...(spec.length?{visualizations:spec}:{}),...(wordRules??{})});
