@@ -67,7 +67,7 @@ export function ResearchTaskForm({state, onSaved, onCancel, guided=false, resear
   return <form className="report-editor memo-editor study-form" onSubmit={submit}>
     <h3>{guided?'新建研究项目':'新建研究任务'}</h3>
     <div className="study-fields"><label>{guided?'研究名称':'任务名称'}<input name="title" required maxLength={170}/></label>
-    {guided?<label>论文主题<input name="topic" required maxLength={2000}/></label>:null}
+    {guided?<label>研究主题<input name="topic" required maxLength={2000}/></label>:null}
     </div><label>研究问题<textarea name="question" rows={2} required maxLength={10000}/></label>
     <div className="study-fields">{researchExperts?<label>研究助手<select name="assistant" aria-label="研究助手" value={assistant} onChange={event=>setAssistant(event.target.value)}>
       <option value="qualitative">定性访谈与田野调查助手</option>
