@@ -1,0 +1,30 @@
+.code-details{padding:20px}
+.code-detail-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+.code-detail-header h2{margin:0}
+.code-detail-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.code-detail-edit{color:#4968ad;font-size:12px;white-space:nowrap}
+.code-detail-edit:hover{color:var(--blue)}
+.code-detail-edit{border:1px solid #d9e3f6;border-radius:5px;padding:4px 8px}
+.code-detail-back{color:#4968ad;font-size:12px;white-space:nowrap;padding:5px 0}
+.code-detail-back:hover{color:var(--blue)}
+.code-detail-title{display:flex;align-items:center;gap:8px;min-width:0}
+.code-detail-title strong{overflow-wrap:anywhere;flex:1;font-size:14px}
+.code-detail-level{flex-shrink:0;border-radius:12px;background:#eef3ff;color:#4968ad;padding:3px 8px;font-size:11px}
+.code-detail-path,.code-detail-description{font-size:12px;line-height:1.7;color:#7889a3;overflow-wrap:anywhere;margin:9px 0}
+.code-detail-description{white-space:pre-wrap}
+.code-detail-subordinates,.code-detail-references{border-top:1px solid var(--border);margin-top:20px;padding-top:3px}
+.code-details h3{font-size:12px;font-weight:600;margin:15px 0 7px}
+.code-details h3 span{font-size:11px;font-weight:400;color:#8b99af;margin-left:4px}
+.code-detail-level-group{display:flex;align-items:baseline;gap:9px;margin:7px 0;font-size:12px}
+.code-detail-level-group>span{flex-shrink:0;color:#8b99af}
+.code-detail-level-group>div{display:flex;flex-wrap:wrap;gap:5px}
+.code-detail-level-group button{color:#4b68a5;background:#f1f5fd;border-radius:4px;padding:4px 7px;overflow-wrap:anywhere;text-align:left}
+.code-detail-level-group button:hover{background:#e4ecff}
+.code-detail-empty{font-size:12px;color:#9aa5b6;margin:7px 0}
+.code-detail-ref{padding:8px 0;border-bottom:1px solid #edf0f5}
+.code-detail-ref-meta{font-size:11px;color:#8a99b0;overflow-wrap:anywhere}
+.code-detail-quote{display:block;text-align:left;font-size:12px;line-height:1.7;color:#566e94;padding:5px 0;width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+.code-detail-quote:hover{color:var(--blue)}
+.code-detail-ref-memo{font-size:11px;color:#8291a8;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;margin:3px 0}
+.code-detail-more{font-size:12px;color:#4b68a5;padding:8px 0;text-align:left}
+@media(min-width:1280px){.code-details{padding:24px 23px}.code-details h2{font-size:16px}.code-detail-title strong{font-size:15px}.code-detail-path,.code-detail-description,.code-detail-quote{font-size:13px}}

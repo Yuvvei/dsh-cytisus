@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createDomain} from '../src/server/domain.mjs';
+import {PROJECT_FORMAT,isProjectEnvelope} from '../src/shared/project-format.mjs';
+
+test('earlier producer labels import through full validation and re-export with the current marker',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'cytisus-format-'));
+  const domain=createDomain({dataDir:dir});
+  t.after(async()=>{domain.close();await rm(dir,{recursive:true,force:true});});
+  const ui={channel:'ui',actor:'test'};
+  await domain.dispatch('import_document',{name:'访谈.txt',text:'社区支持😀'},ui);
+  const code=(await domain.dispatch('create_code',{name:'社区'} ,ui)).result;
+  const document=domain.getState().documents[0];
+  await domain.dispatch('apply_coding',{codeId:code.id,documentId:document.id,start:0,end:2},ui);
+  const old=domain.exportProject();old.format='earlier-research-workspace';
+  assert.equal(isProjectEnvelope(old),true);
+  await domain.dispatch('import_project',{project:old},ui);
+  const fresh=domain.exportProject();
+  assert.equal(fresh.format,PROJECT_FORMAT);
+  assert.equal(fresh.codings[0].text,'社区');
+  assert.equal(fresh.documents[0].text,'社区支持😀');
+  const before=domain.getState();old.documents[0].sha256='0'.repeat(64);
+  await assert.rejects(domain.dispatch('import_project',{project:old},ui),{code:'INVALID_PORTABLE_PROJECT'});
+  assert.deepEqual(domain.getState(),before);
+  assert.equal(isProjectEnvelope({...old,schemaVersion:99}),false);
+  assert.equal(isProjectEnvelope({...old,format:'bad\nformat'}),false);
+});

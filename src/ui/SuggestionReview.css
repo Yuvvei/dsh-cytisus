@@ -1,0 +1,39 @@
+.suggestion-edit > label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 550;
+  margin-bottom: 12px;
+}
+
+.suggestion-review-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.suggestion-review .accept-all { margin-bottom: 12px; width: 100%; }
+.suggestion-quote { color: #3d5478; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.suggestion-details { display: grid; gap: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+.suggestion-page { justify-content: space-between; align-items: center; padding-bottom: 12px; }
+.suggestion-review .suggestion { display: grid; gap: 10px; min-width: 0; }
+.suggestion-review h3 { margin: 0; font-size: 13px; }
+.suggestion-review .suggestion > small { margin: 0; overflow-wrap: anywhere; }
+.suggestion-codebook-stale { margin: 0; padding: 7px 9px; border-radius: 5px; background: #fff7ed; color: #8a4f13; font-size: 12px; line-height: 1.6; }
+.coding-guidance,
+.suggestion-review-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.coding-guidance { background: #f4f7fd; border: 1px solid var(--border); border-radius: 6px; padding: 9px 11px; font-size: 12px; }
+.coding-form .coding-guidance { margin-top: 10px; }
+.coding-guidance p,
+.suggestion-review-note { margin: 5px 0 0; line-height: 1.65; }
+.suggestion-source { background: #f4f7fd; border-radius: 6px; color: #3d5478; font-size: 13px; line-height: 1.9; margin: 5px 0 0; max-height: 240px; overflow: auto; overflow-wrap: anywhere; padding: 9px 11px; white-space: pre-wrap; }
+.suggestion-source mark { background: #dfe8ff; color: #132e63; }
+.suggestion-range { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
+.suggestion-overlaps { margin: 0; line-height: 1.6; font-size: 12px; overflow-wrap: anywhere; }
+.suggestion-overlaps dt { font-weight: 600; }
+.suggestion-overlaps dd { margin: 0 0 6px; }
+.suggestion-review .suggestion-actions { margin: 0; flex-wrap: wrap; }
+.suggestion-edit { border-top: 1px solid var(--border); display: grid; gap: 10px; padding-top: 12px; }
+.suggestion-edit > label, .suggestion-edit > p { margin: 0; }
+.suggestion-edit .button { justify-self: start; }
+.suggestion-batch-mark { align-items: center; display: flex; gap: 6px; font-size: 12px; }
+.suggestion-batch-mark input { margin: 0; }
+.suggestion-batch { border: 1px solid var(--border); border-radius: 6px; padding: 11px; font-size: 12px; }
+.suggestion-batch ul { margin: 8px 0; padding-left: 16px; max-height: 260px; overflow: auto; }
+.suggestion-batch li { margin: 7px 0; overflow-wrap: anywhere; }
+.suggestion-batch li p { margin: 3px 0; white-space: pre-wrap; }

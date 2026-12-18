@@ -1,0 +1,13 @@
+.code-tree-toggle,.code-tree-spacer{width:24px;min-width:24px;height:30px;display:flex;align-items:center;justify-content:center;color:#586b89;border-radius:5px}
+.code-tree-toggle:hover,.code-tree-toggle:focus-visible{background:#dce5f5}
+.code-row-wrap .code-row{padding-left:2px;padding-right:6px;gap:6px}
+/* The action column stays pinned to the sidebar edge. Indentation only moves the
+   toggle and name, so a deep row never pushes ⋯ or the reference count off screen. */
+.code-list .code-row-wrap{min-width:0}
+.code-row-main{display:flex;align-items:center;flex:1;min-width:0;background-image:repeating-linear-gradient(to right,#d9e2f1 0 1px,transparent 1px 10px);background-repeat:no-repeat;background-position:10px 0;background-size:calc(var(--code-depth,0) * 10px) 100%}
+.code-row-wrap .code-menu-trigger{width:30px;min-height:30px}
+.code-row-main>.code-row{min-width:0}
+.code-row .color-dot{width:10px;height:10px}
+
+.code-list-readonly .code-row-main { background-image: none; }
+.code-list-readonly .code-row { padding-left: 4px; gap: 7px; }

@@ -1,0 +1,38 @@
+# Dependencies and generated files
+node_modules/
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+*.tgz
+*.log
+
+# Local configuration
+.DS_Store
+._*
+.local/
+.dsh/
+.env
+.env.*
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+.idea/
+.vscode/
+.codex/
+.agents/
+
+# Research data and exports
+cytisus-data/
+runtime.json
+*.cytis
+*.sqlite*
+*.db
+*.db-*
+exports/
+backups/
+*.docx
+*.pdf
+*.zip

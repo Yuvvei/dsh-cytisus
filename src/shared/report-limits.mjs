@@ -1,0 +1,2 @@
+export const MAX_UNRESOLVED=20;
+export const MAX_AI_QUESTION_LENGTH=600;

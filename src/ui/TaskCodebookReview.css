@@ -1,0 +1,28 @@
+.task-codebook{border:1px solid var(--dsw-alias-border-1,#d9dee8);border-radius:10px;padding:12px;margin:0 0 14px;background:var(--dsw-alias-bg-layer-2,#f8fafc);display:flex;flex-direction:column;gap:8px}
+.task-codebook-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.task-codebook-head strong{font-size:13px;line-height:1.4;min-width:0;flex:1 1 auto}
+.task-codebook-scope{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--dsw-alias-fg-3,#64748b)}
+.task-codebook-badge{font-size:11px;padding:2px 8px;border-radius:999px;flex:0 0 auto}
+.task-codebook-badge.approved{background:#e7f6ec;color:#166534}
+.task-codebook-badge.pending{background:#fff4e5;color:#9a3412}
+.task-codebook .notice{margin:0}
+
+.task-coding-review { display: grid; gap: 10px; padding: 12px 16px; background: white; }
+.task-coding-review > label { display: flex; align-items: center; gap: 8px; }
+.task-coding-review > label select { min-width: 0; flex: 1; }
+.task-coding-review .resume-status-compact { gap: 5px; padding: 8px 10px; background: var(--rs-tint); border-color: transparent; }
+.resume-status-compact .resume-status-track { height: 3px; background: #fff; }
+.resume-status-compact .resume-status-detail { margin: 0; font-size: 12px; }
+.resume-status-compact .resume-status-action[aria-disabled="true"],
+.resume-status-compact .resume-status-action:disabled { display: none; }
+.task-suggestion-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; justify-content: space-between; padding: 6px 0 10px; }
+.task-suggestion-heading h3 { margin: 0; font-size: 14px; }
+.task-suggestion-heading small, .task-suggestion-row small { color: var(--muted, #52617a); }
+.task-suggestion-row { padding: 11px 0; border-top: 1px solid var(--border); }
+.task-suggestion-row blockquote { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.task-suggestion-row p { margin: 6px 0; }
+.task-suggestion-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.task-suggestion-actions .button, .task-suggestion-all { padding: 5px 9px; min-height: 30px; font-size: 12px; }
+.task-shelf { margin-bottom: 10px; border-bottom: 1px solid var(--border); padding: 4px 0 10px; }
+.task-shelf > label { display: grid; gap: 5px; margin-bottom: 8px; font-size: 12px; font-weight: 600; }
+.task-shelf select { width: 100%; }

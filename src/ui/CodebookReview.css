@@ -1,0 +1,26 @@
+.codebook-review-phases { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 10px 18px 0; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: #f5f7fb; flex-shrink: 0; }
+.codebook-review-phases button { min-width: 0; padding: 8px 5px; border: 1px solid transparent; border-radius: 5px; font-size: 13px; font-weight: 550; background: transparent; }
+.codebook-review-phases button[aria-pressed="true"] { color: var(--blue); border-color: var(--border); background: #fff; }
+.codebook-review-phases button span { margin-left: 5px; color: var(--blue); }
+.codebook-review-phase-note { margin: 10px 18px 0; font-size: 12px; color: var(--muted); line-height: 1.55; }
+.codebook-review { min-height: 0; padding: 18px; overflow-wrap: anywhere; }
+.codebook-review-header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.codebook-review-header h3 { font-size: 16px; margin: 0; }
+.codebook-review-header > span { flex: 0 0 auto; }
+.codebook-review-note { margin: 10px 0 14px; font-size: 13px; line-height: 1.6; }
+.codebook-review-items { margin: 0; padding: 0; list-style: none; }
+.codebook-review-items li { display: grid; gap: 6px; padding: 12px; margin: 0 0 8px; border: 1px solid var(--border); border-radius: 8px; }
+.codebook-review-items .codebook-review-child { margin-left: 12px; }
+.codebook-review-items p { margin: 0; font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
+.codebook-review-check { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+.codebook-review-check input { width: 15px; height: 15px; margin: 0; flex: none; }
+.codebook-review-example { margin: 0; padding: 8px; border-left: 2px solid var(--blue); background: #f5f7fb; font-size: 12px; line-height: 1.6; white-space: pre-wrap; }
+.codebook-review-example span { padding-right: 7px; color: var(--muted); }
+.codebook-review-name { display: grid; gap: 4px; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.codebook-review-name input { min-width: 0; width: 100%; color: #182b47; }
+.codebook-review-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; }
+.codebook-review-actions > span { flex: 1 0 100%; }
+
+.codebook-review-phases { flex-shrink: 0; }
+.coding-review-scroll { min-height: 0; }
+.coding-review-scroll .inspector-scroll { overflow: visible; }

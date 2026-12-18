@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Cytisus 工作台",
+    "description": "在 DeepSeek Harness 内打开 Cytisus 定性研究工作台：导入资料、手工编码、核对原文、审批码本并导出报告。",
+    "detail": "Cytisus 工作台以独立的本机服务运行，默认数据目录为 ~/.dsh/cytisus-data，不读取桌面 App 的研究数据或账号配置。原文核对、正式编码与码本批准仍在工作台内由研究者完成。"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Cytisus Workbench",
+    "description": "Open the Cytisus qualitative-research workbench inside DeepSeek Harness: import material, code by hand, verify quotations, approve codebooks, and export reports.",
+    "detail": "The workbench runs as a private local service with its own data directory (~/.dsh/cytisus-data by default). It never opens the desktop app's research data or account configuration. Source verification, formal coding, and codebook approval stay with the researcher in the workbench."
+  }
+}

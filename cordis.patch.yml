@@ -1,0 +1,4 @@
+# dsh-cytisus bundle patch: mount the Cytisus workbench plugin.
+- insert:
+    - id: dsh-cytisus
+      name: 'dsh-cytisus'
