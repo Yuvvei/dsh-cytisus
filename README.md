@@ -34,7 +34,7 @@ Cytisus 面向社会科学研究者，支持对文献和访谈文本进行内容
 
 ## 安装
 
-当前版本为 DSH 插件 **0.4.20**、工作台 **1.2.7**。推荐在 Apple Silicon Mac 上使用 Node.js 26 构建，再将本地目录链接到 DSH。仓库访问受限时，克隆需要相应权限。
+当前版本为 DSH 插件 **0.4.21**、工作台 **1.2.7**。推荐在 Apple Silicon Mac 上使用 Node.js 26 构建，再将本地目录链接到 DSH。仓库访问受限时，克隆需要相应权限。
 
 1. 用 GitHub Desktop 克隆本仓库，选择 **Repository → Open in Terminal** 打开仓库根目录。
 2. 运行 `npm ci`，等待界面构建完成，确认存在 `dist/index.html`。

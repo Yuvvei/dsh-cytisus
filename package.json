@@ -1,6 +1,6 @@
 {
   "name": "dsh-cytisus",
-  "version": "0.4.20",
+  "version": "0.4.21",
   "private": true,
   "description": "Cytisus qualitative-research workbench inside DeepSeek Harness",
   "type": "module",

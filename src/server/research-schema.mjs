@@ -11,7 +11,9 @@ export const researchProtocolSchema=z.strictObject({
   studyMode:z.enum(['global','incremental']).optional(),assistant:z.enum(['qualitative','literature']).optional(),topic:text(2000).optional(),desktopDelivery:z.literal(true).optional(),question:text(10000),method:z.enum(['content-analysis','framework','thematic-reflexive','grounded-theory','structured-observation']),
   approach:z.enum(['inductive','deductive','hybrid']),sourceIds:z.array(text(200)).min(1).max(500),analysisUnit:text(1000),
 }).refine(value=>value.assistant!=='literature'||value.method==='content-analysis',{path:['method'],message:'文献综述使用叙述性综合流程。'});
-export const readingSchema=z.strictObject({documentId:text(200),sha256:z.string().regex(/^[a-f0-9]{64}$/),ranges:z.array(z.tuple([z.number().int().nonnegative(),z.number().int().nonnegative()])).max(1000),note:z.string().max(5000).default('')});
+// DSH model providers require a single items schema even for fixed-length pairs.
+const readingRange=z.array(z.number().int().nonnegative()).length(2);
+export const readingSchema=z.strictObject({documentId:text(200),sha256:z.string().regex(/^[a-f0-9]{64}$/),ranges:z.array(readingRange).max(1000),note:z.string().max(5000).default('')});
 const frameworkReviewSchema=z.strictObject({
   method:z.literal('framework'),
   dimensions:z.array(z.strictObject({id:text(100),label:text(200),yesCodeId:text(200),noCodeId:text(200)})).min(1).max(20),
