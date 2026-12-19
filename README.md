@@ -10,7 +10,7 @@ Cytisus 面向社会科学研究者，支持对文献和访谈文本进行内容
 
 项目由 **Yuvvei** 独立开发，是第三方插件。插件免费，源码采用 [MIT 许可证](LICENSE)。使用 DSH 配置的模型可能产生费用。
 
-[安装与卸载](docs/installation.md) · [上手练习](docs/usage.md) · [研究方法](docs/methodology.md) · [数据与费用](docs/privacy.md) · [常见问题](docs/faq.md)
+[安装与卸载](docs/installation.md) · [上手练习](docs/usage.md) · [研究方法](docs/methodology.md) · [API 接口说明](docs/api.md) · [数据与费用](docs/privacy.md) · [常见问题](docs/faq.md)
 
 ## 快速安装
 
