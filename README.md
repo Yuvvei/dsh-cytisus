@@ -12,6 +12,18 @@ Cytisus 面向社会科学研究者，支持对文献和访谈文本进行内容
 
 [安装与卸载](docs/installation.md) · [上手练习](docs/usage.md) · [研究方法](docs/methodology.md) · [数据与费用](docs/privacy.md) · [常见问题](docs/faq.md)
 
+## 快速安装
+
+当前源码为 DSH 插件 **0.4.22**、工作台 **1.2.7**。
+
+仓库公开后，可在支持 GitHub 地址的 DSH 中尝试以下步骤。
+
+1. 复制仓库地址 `https://github.com/Yuvvei/dsh-cytisus`。
+2. 打开 DSH → 插件 → 添加插件，粘贴地址。核对作者 Yuvvei 和标识 `dsh-cytisus`，确认安装并启用。
+3. 按提示重载，从侧栏打开 Cytisus，选择「载入合成示例」。首次练习无需发送模型请求。
+
+**GitHub 地址直装尚待公开后实测。** 私有仓库提示无权限、安装失败或界面空白时，请按[本地安装与更新](docs/installation.md)用 GitHub Desktop 克隆、运行 `npm ci`，再将仓库根目录路径粘贴到「添加插件」。不要在地址中填写令牌。
+
 ## 从一篇文献开始
 
 ### 1. 导入资料
@@ -34,16 +46,6 @@ Cytisus 面向社会科学研究者，支持对文献和访谈文本进行内容
 
 三张图截自工作台 1.2.7 的隔离测试环境。文献和候选建议均为演示数据，未调用真实模型。
 
-## 安装
-
-当前版本为 DSH 插件 **0.4.21**、工作台 **1.2.7**。请在搭载 Apple 芯片的 Mac 上使用 Node.js 26 构建，再将本地目录链接到 DSH。仓库访问受限时，克隆需要相应权限。
-
-1. 用 GitHub Desktop 克隆本仓库，选择 **Repository → Open in Terminal** 打开仓库根目录。
-2. 运行 `npm ci`，等待界面构建完成，确认存在 `dist/index.html`。
-3. 在 DSH 的「插件 → 添加插件」中输入仓库根目录的完整路径，确认标识为 `dsh-cytisus`，安装并启用。
-
-详见[安装说明](docs/installation.md)。尚未验证从 DSH 直接输入 GitHub 地址能否完整构建。首次使用请先试用合成资料。
-
 ## 交付前请检查
 
 - 需要继续编辑时，导出项目并验证能重新打开。需要分享研究结果时，可导出 Word 报告和引文索引。
@@ -54,4 +56,4 @@ Cytisus 面向社会科学研究者，支持对文献和访谈文本进行内容
 
 欢迎通过议题（Issues）反馈问题，或通过拉取请求（Pull Requests）贡献代码、文档及合成示例。请先阅读[贡献指南](CONTRIBUTING.md)。涉及隐私或安全的问题请按[安全反馈说明](SECURITY.md)处理。
 
-[版本记录](CHANGELOG.md) · [许可证](LICENSE)
+[版本记录](CHANGELOG.md) · [版本发布指南](docs/releasing.md) · [许可证](LICENSE)

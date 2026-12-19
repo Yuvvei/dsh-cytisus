@@ -1,6 +1,6 @@
 {
   "name": "dsh-cytisus",
-  "version": "0.4.21",
+  "version": "0.4.22",
   "private": true,
   "description": "Cytisus qualitative-research workbench inside DeepSeek Harness",
   "type": "module",
@@ -54,7 +54,7 @@
     "prosemirror-view": "1.43.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "vite": "8.3.5",
+    "vite": "8.3.7",
     "zod": "4.6.7"
   },
   "engines": {
@@ -63,6 +63,7 @@
   "scripts": {
     "build": "vite build",
     "prepare": "npm run build",
+    "release:check": "node scripts/check-release.mjs",
     "test": "node --test tests/*.test.mjs test/*.test.mjs"
   },
   "license": "MIT"
