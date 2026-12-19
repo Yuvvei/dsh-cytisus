@@ -8,7 +8,7 @@
 
 ## 提交修改
 
-1. 按[安装说明](docs/installation.md)准备环境，从最新主分支创建工作分支。提交前检查 Git 作者与邮箱，建议使用 GitHub 隐私邮箱。
+1. 按[安装说明](docs/installation.md)准备环境，从最新主分支创建工作分支。提交前检查 Git 作者与邮箱。
 2. 一次集中解决一个问题。界面代码在 `src/ui`，分析算法在 `src/analysis`，共享规则在 `src/shared`。宿主入口为 `index.js`，侧栏入口为 `client.js`，工具定义见 `src/server/dsh-tools.mjs`。
 3. 使用隔离环境和合成资料。在根目录运行 `npm ci`、`npm test`。修改界面后运行 `npm run build`。集成测试会使用临时目录、SQLite、模拟模型和本机回环端口。请勿配置真实数据路径。
 4. 打开拉取请求，说明动机、影响范围、已做测试和未验证的环境。自动化结果与真实 DSH 验收请分开记录。
