@@ -259,6 +259,7 @@ export function createResearchManager({domain,workflow}) {
   }
 
   async function create(raw,context) {
+    if(raw?.protocol?.approach==='hybrid')throw fail('INVALID_RESEARCH_APPROACH','新任务请选择归纳或演绎编码。',422);
     const input = parse(createResearchRunSchema,raw), cached = replay('create',input,context);
     if (input.isolatedCodebook&&context.channel!=='ui') throw fail('FORBIDDEN_CHANNEL','独立码本任务需在本机工作台创建。',403);
     if (cached) return cached;

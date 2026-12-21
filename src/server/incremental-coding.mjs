@@ -1,3 +1,4 @@
+import {codingFramework} from './coding-framework.mjs';
 import {createHash} from 'node:crypto';
 import {locateEvidence} from './evidence-locator.mjs';
 import {cutsQualifier} from './auto-coding-scope.mjs';
@@ -8,6 +9,7 @@ export async function generateResearchBatch(adapter,run,payload,context){
   const {assistant,studyMode,approach,question,analysisUnit}=run.protocol;
   const {onStage,readingCache,...rest}=context;
   const options={...rest,assistant};
+  if(approach==='deductive')payload={...payload,...codingFramework(run.protocol)};
   onStage?.('等待模型回复');
   if(payload.repair||!assistant||!studyMode||typeof adapter.inspectMaterial!=='function')return adapter.generateBatch(payload,options);
   const independent=studyMode==='incremental'||Boolean(run.sourceBatches);

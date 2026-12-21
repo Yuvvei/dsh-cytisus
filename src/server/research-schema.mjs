@@ -9,8 +9,10 @@ const taskIdSchema = z.uuid();
 export const evidenceSchema=z.strictObject({documentId:text(200),start:z.number().int().nonnegative(),end:z.number().int().positive(),quote:z.string().min(1).max(100000),sha256:z.string().regex(/^[a-f0-9]{64}$/)});
 export const researchProtocolSchema=z.strictObject({
   studyMode:z.enum(['global','incremental']).optional(),assistant:z.enum(['qualitative','literature']).optional(),topic:text(2000).optional(),desktopDelivery:z.literal(true).optional(),question:text(10000),method:z.enum(['content-analysis','framework','thematic-reflexive','grounded-theory','structured-observation']),
+  theoryFramework:text(4000).optional(),
   approach:z.enum(['inductive','deductive','hybrid']),sourceIds:z.array(text(200)).min(1).max(500),analysisUnit:text(1000),
-}).refine(value=>value.assistant!=='literature'||value.method==='content-analysis',{path:['method'],message:'文献综述使用叙述性综合流程。'});
+}).refine(value=>value.theoryFramework===undefined||value.approach==='deductive',{path:['theoryFramework'],message:'仅演绎任务可提供理论框架。'})
+.refine(value=>value.assistant!=='literature'||value.method==='content-analysis',{path:['method'],message:'文献综述使用叙述性综合流程。'});
 // DSH model providers require a single items schema even for fixed-length pairs.
 const readingRange=z.array(z.number().int().nonnegative()).length(2);
 export const readingSchema=z.strictObject({documentId:text(200),sha256:z.string().regex(/^[a-f0-9]{64}$/),ranges:z.array(readingRange).max(1000),note:z.string().max(5000).default('')});
@@ -74,7 +76,10 @@ export function parseResearchRunBody(body) {
   } catch { return null; }
 }
 const concurrency={expectedRevision:z.number().int().nonnegative().optional(),requestId:text(200).optional()};
-export const createResearchRunSchema=z.strictObject({title:text(170),protocol:researchProtocolSchema,isolatedCodebook:z.literal(true).optional(),...concurrency});
+// Stored protocols also accept historical mixed and framework-free tasks.
+const newProtocol=researchProtocolSchema.safeExtend({approach:z.enum(['inductive','deductive'])})
+  .refine(p=>p.approach!=='deductive'||!!p.theoryFramework,{path:['theoryFramework'],message:'演绎任务请填写理论框架。'});
+export const createResearchRunSchema=z.strictObject({title:text(170),protocol:newProtocol,isolatedCodebook:z.literal(true).optional(),...concurrency});
 export const updateResearchRunSchema=z.strictObject({id:text(200),stage:researchStageSchema.optional(),reading:z.array(readingSchema).max(500).optional(),report:researchReportSchema.optional(),...concurrency});
 export const repairResearchScopeSchema=z.strictObject({id:text(200),expectedRevision:z.number().int().nonnegative(),requestId:text(200).optional()});
 export const appendResearchSourcesSchema=z.strictObject({
