@@ -29,7 +29,7 @@ test('workbench commands dispatch only explicit, linked actions through the test
     const {result} = await domain.dispatch('import_document',{name:name+'.txt',text:name+quote},ui);
     sourceIds.push(result.id);
   }
-  const run = await research.create({title:'虚构框架分析',protocol:{sourceIds,method:'framework',approach:'deductive',
+  const run = await research.create({title:'虚构框架分析',protocol:{sourceIds,method:'framework',approach:'deductive',theoryFramework:'比较不同个案的支持与限制。',
     question:'能找到电话吗？',analysisUnit:'一句话'}},ui);
   const {result:review} = await domain.dispatch('submit_codebook_review',{title:'渠道',items:[
     {key:'yes',name:'找到渠道',description:'找到了联系电话。'},{key:'no',name:'缺少渠道',description:'没有找到联系电话。'},

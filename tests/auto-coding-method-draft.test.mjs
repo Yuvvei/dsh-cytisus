@@ -33,7 +33,7 @@ async function fixture(t,method) {
       quote:question,rationale:'只作已审核但与本任务无关的回归数据。'},worker),
   ]).then(values=>values.map(value=>value.result));
   const run = await research.create({title:'虚构方法任务',protocol:{question:'求助渠道如何被体验？',method,
-    approach:'deductive',sourceIds:[first.id,second.id],analysisUnit:'单轮陈述'}},ui);
+    approach:'deductive',theoryFramework:'比较不同个案的支持与限制。',sourceIds:[first.id,second.id],analysisUnit:'单轮陈述'}},ui);
   const reading = [first,second].map(doc=>({documentId:doc.id,sha256:doc.sha256,ranges:[[0,doc.length]]}));
   await research.update({id:run.id,stage:'coding',reading},ui);
   return {domain,research,id:run.id,reviewId:review.id,first,second,yes,no,accepted,other};

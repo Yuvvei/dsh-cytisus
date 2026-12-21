@@ -9,7 +9,7 @@ import {SCENE_OUTCOMES} from './Scenes.jsx';
 
 export const RESEARCH_METHODS = {'content-analysis':'内容分析',framework:'框架法','thematic-reflexive':'反思性主题分析','grounded-theory':'扎根理论','structured-observation':'结构化观察'};
 const TRIAL_RESEARCH_METHODS = ['content-analysis','framework','thematic-reflexive'];
-export const RESEARCH_APPROACHES = {inductive:'归纳',deductive:'演绎',hybrid:'混合'};
+export const RESEARCH_APPROACHES = {inductive:'归纳',deductive:'演绎',hybrid:'混合（历史任务）'};
 
 export const researchAssistantName=protocol=>protocol?.assistant==='literature'?'文献综述助手':'定性访谈与田野调查助手';
 
@@ -39,6 +39,7 @@ export function ResearchTaskForm({state, onSaved, onCancel, guided=false, resear
     for(const doc of matches)all?next.delete(doc.id):next.add(doc.id);
     setScope([...next]);
   };
+  const [approach,setApproach]=useState('inductive');
   const [assistant,setAssistant]=useState(assistantRole);
   const [expectedRevision] = useState(state.project.revision);
   const [saving, setSaving] = useState(false);
@@ -46,10 +47,12 @@ export function ResearchTaskForm({state, onSaved, onCancel, guided=false, resear
   const submit = async event => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const theoryFramework=form.get('approach')==='deductive'?form.get('theoryFramework')?.trim():undefined;
+    if(form.get('approach')==='deductive'&&!theoryFramework)return setError('请填写理论框架。');
     const body = {
       title: form.get('title'),
       isolatedCodebook:true,
-      protocol: {...(researchExperts?{assistant,studyMode:form.get('studyMode')}:{}),...(form.get('topic')?.trim()?{topic:form.get('topic').trim()}:{}),...(form.get('desktopDelivery')?{desktopDelivery:true}:{}),question: form.get('question'), method: form.get('method'), approach: form.get('approach'), analysisUnit: form.get('analysisUnit'), sourceIds: scope},
+      protocol: {...(researchExperts?{assistant,studyMode:form.get('studyMode')}:{}),...(form.get('topic')?.trim()?{topic:form.get('topic').trim()}:{}),...(form.get('desktopDelivery')?{desktopDelivery:true}:{}),question: form.get('question'), method: form.get('method'), approach: form.get('approach'), ...(theoryFramework?{theoryFramework}:{}), analysisUnit: form.get('analysisUnit'), sourceIds: scope},
       expectedRevision,
       requestId: crypto.randomUUID(),
     };
@@ -69,14 +72,19 @@ export function ResearchTaskForm({state, onSaved, onCancel, guided=false, resear
     <div className="study-fields"><label>{guided?'研究名称':'任务名称'}<input name="title" required maxLength={170}/></label>
     {guided?<label>研究主题<input name="topic" required maxLength={2000}/></label>:null}
     </div><label>研究问题<textarea name="question" rows={2} required maxLength={10000}/></label>
-    <div className="study-fields">{researchExperts?<label>研究助手<select name="assistant" aria-label="研究助手" value={assistant} onChange={event=>setAssistant(event.target.value)}>
+    <div className="study-fields">{researchExperts?<label>研究助手<select name="assistant" aria-label="研究助手" value={assistant} onChange={event=>{setAssistant(event.target.value);setApproach('inductive');setError('');}}>
       <option value="qualitative">定性访谈与田野调查助手</option>
       <option value="literature">文献综述助手 · 归纳</option>
     </select></label>:null}
     {guided?<input type="hidden" name="method" value="content-analysis"/>:<label>研究方法<select name="method" defaultValue={guided?"content-analysis":"framework"}>{(guided?['content-analysis']:TRIAL_RESEARCH_METHODS).map(id=><option key={id} value={id}>{RESEARCH_METHODS[id]}</option>)}</select></label>}
-    {researchExperts&&assistant==='literature'?<input type="hidden" name="approach" value="inductive"/>:<label>编码路径<select name="approach"  defaultValue="inductive">{Object.entries(RESEARCH_APPROACHES).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>}
+    {researchExperts&&assistant==='literature'?<input type="hidden" name="approach" value="inductive"/>:<label>编码路径<select name="approach" value={approach} onChange={event=>{setApproach(event.target.value);setError('');}}><option value="inductive">归纳</option><option value="deductive">演绎</option></select></label>}
     <label>分析单位<input name="analysisUnit" required maxLength={1000} defaultValue="有完整意义的文本片段"/></label>
     </div>
+    {approach==='deductive'&&assistant!=='literature'?<label>理论框架
+      <textarea name="theoryFramework" required maxLength={4000} rows={4}
+        placeholder="请写明理论维度、定义和判断边界。例如，工作要求包括时间压力和任务负荷，家庭责任单独记录。"/>
+      <small>最多 4000 字。框架随任务保存，拟定码本和编码时会发送给模型。请勿填写个人信息。正式编码以批准的码本为准。</small>
+    </label>:null}
     {researchExperts?<fieldset className="study-modes"><legend>资料收集方式</legend>
       <label><input type="radio" name="studyMode" value="global" defaultChecked/><strong>全局研究</strong><small>资料已备齐。先通读所选资料，再拟定码本。</small></label>
       <label><input type="radio" name="studyMode" value="incremental"/><strong>增量研究</strong><small>边收集边分析。先独立阅读再对照码本，会增加模型调用。</small></label>

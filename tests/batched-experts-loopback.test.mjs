@@ -19,7 +19,8 @@ function documentFor(index, total, assistant) {
 
 // Only the DSH model response is replaced. Research routes, the assistant prompt builder,
 // JSON parsing, local evidence validation, SQLite, review and export use the production path.
-function modelTransport(assistant, codingCalls) {
+const reference='按转交对象区分账号与私信，分别核查授权条件。';
+function modelTransport(assistant, codingCalls, approach) {
   return async (_url, request) => {
     codingCalls.requests=(codingCalls.requests??0)+1;
     const {prompt} = JSON.parse(request.body);
@@ -27,6 +28,8 @@ function modelTransport(assistant, codingCalls) {
     const instructions = prompt.slice(0, boundary);
     assert.ok(instructions.includes(assistant === 'literature' ? '文献综述助手' : '定性访谈与田野调查助手'));
     const p = JSON.parse(prompt.slice(boundary + "\n\n---\n\n".length));
+    if(p.samples||p.windows)assert.equal(p.theoryFramework,approach==='deductive'?reference:undefined);
+    if(p.mode==='read')assert.equal(p.theoryFramework,undefined);
     let result;
     if(p.mode==='pilot'){
       result=p.windows.map(({windowId,text})=>{
@@ -95,8 +98,8 @@ function modelTransport(assistant, codingCalls) {
   };
 }
 
-for (const assistant of ['literature', 'qualitative']) {
-  test('DSH ' + assistant + ' creates, extends, reviews and exports one research task', async t => {
+for (const [assistant,approach] of [['literature','inductive'],['qualitative','inductive'],['qualitative','deductive']]) {
+  test('DSH ' + assistant + ' ' + approach + ' creates, extends, reviews and exports one research task', async t => {
     const dataDir = await mkdtemp(join(tmpdir(), 'cytisus-expert-batches-'));
     const codingCalls = [];
     // Inject transport explicitly; both URL and token are inert test values.
@@ -110,7 +113,7 @@ for (const assistant of ['literature', 'qualitative']) {
       if (oldToken === undefined) delete process.env.CYTISUS_DSH_AI_TOKEN; else process.env.CYTISUS_DSH_AI_TOKEN = oldToken;
       await rm(dataDir, {recursive:true, force:true});
     });
-    const open = () => startServer({dataDir, aiTransport:modelTransport(assistant, codingCalls)});
+    const open = () => startServer({dataDir, aiTransport:modelTransport(assistant, codingCalls, approach)});
     app = await open();
     function request(path, body) {
       return fetch(new URL(path, app.url), {method:body ? 'POST' : 'GET',
@@ -134,7 +137,7 @@ for (const assistant of ['literature', 'qualitative']) {
     }
     const ids = sources.map(s => s.id);
     const run = await call('/api/research-runs', {title:'合成分批研究', isolatedCodebook:true,
-      protocol:{assistant, studyMode:assistant==='literature'?'global':'incremental',method:'content-analysis', approach:'inductive', question, analysisUnit:'完整观点', sourceIds:ids.slice(0, initialCount)}});
+      protocol:{assistant, studyMode:assistant==='literature'?'global':'incremental',method:'content-analysis', approach,...(approach==='deductive'?{theoryFramework:reference}:{}), question, analysisUnit:'完整观点', sourceIds:ids.slice(0, initialCount)}});
     if(assistant==='literature'){
       const rejected=await request('/api/research-runs',{title:'无效文献路径',isolatedCodebook:true,protocol:{...run.protocol,approach:'hybrid'}});
       assert.equal(rejected.status,422);

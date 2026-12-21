@@ -1,3 +1,4 @@
+import {codingFramework} from './coding-framework.mjs';
 import {locateEvidence} from './evidence-locator.mjs';
 import {cutsQualifier,planAutoCodingWindows,MATERIAL_CODING} from './auto-coding-scope.mjs';
 import {turns} from '../shared/transcript-turns.mjs';
@@ -115,7 +116,7 @@ export async function pilotCodebook(documents,corpus,draft,protocol,generate){
       return [...left,...right];
     }
   }
-  for(const request of pilotRequests({mode:'pilot',question,analysisUnit,approach,method,windows},codes)){
+  for(const request of pilotRequests({...codingFramework(protocol),mode:'pilot',question,analysisUnit,approach,method,windows},codes)){
     const rows=await tryWindows(request);
     results.push({rows,keys:new Set(request.codes.map(c=>c.key))});
   }

@@ -1,3 +1,4 @@
+import {codingFramework} from './coding-framework.mjs';
 import {estimateCodebook,estimateCoding} from './research-estimate.mjs';
 import {artifactFiles} from './artifact-files.mjs';
 import {normalizeDraft,draftError,patchRequest,applyPatch} from './codebook-response.mjs';
@@ -373,7 +374,7 @@ export function createAutoCodebookWorkflow({dataDir,domain,research,workflow,mod
           const synthesisProgress={label:resumed?'已复用阅读结果，正在综合码本草案':'正在比对资料并整理码本草案'};
           onProgress?.(synthesisProgress);
           const samples=corpus?.samples??planned.samples;
-          const modelInput={method,question,topic:value.run.protocol.topic,approach:value.run.protocol.approach,analysisUnit,targetDepth,
+          const modelInput={...codingFramework(value.run.protocol),method,question,topic:value.run.protocol.topic,approach:value.run.protocol.approach,analysisUnit,targetDepth,
             ...(corpus?{adaptiveDepth:true,sourceCount:planned.documents.length,materialNotes:corpus.materialNotes,...(structured?{comparisons:corpus.comparisons}:{})}:{}),
             samples:samples.map(({id,text,name,context,kind})=>({id,text,...(context?{context,kind}:{}),...(corpus&&!corpus.materialNotes.length?{name}:{})}))};
           const generate=(payload,requestId,patch)=>{
