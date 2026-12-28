@@ -53,10 +53,7 @@ Cytisus 面向社会科学研究者，支持对文献和访谈文本进行内容
 
 **卸载 Cytisus 后，研究数据仍会保留。** 数据位置取决于运行插件的应用（宿主）。在 macOS 上，请以「本地数据」中显示的实际路径为准。
 
-- **DeepSeek Harness（DSH）** 默认使用 `~/.dsh/cytisus-data`。
-- **EduWork-ECNU** 预计使用 `~/Library/Application Support/eduwork-chatecnu-electron/dsh/cytisus-data`。此路径根据 0.4.15 版的启动配置推算，尚未在 EduWork 中安装插件验证。
-
-两个应用默认使用不同的数据目录。如果自定义过路径，请先确认其他应用没有共用该目录。
+如果自定义过路径，请先确认其他应用没有共用该目录。
 
 如需删除当前宿主中的全部 Cytisus 项目，请按以下步骤操作。
 
