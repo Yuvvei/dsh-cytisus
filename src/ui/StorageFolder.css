@@ -1,0 +1,21 @@
+.storage-folder {font-size:13px;font-variant-numeric:tabular-nums}
+.storage-total {color:#52627e}
+.storage-total strong {color:#172b4d;font-size:23px;font-weight:600;margin-left:5px}
+.storage-bar {display:flex;height:8px;gap:0;overflow:hidden;background:#eef2fa;border-radius:6px;margin:12px 0 15px}
+.storage-folder .research {background:#4168df}
+.storage-folder .exports {background:#29a695}
+.storage-folder .temporary {background:#efaf42}
+.storage-row,.storage-actions,.storage-path {display:flex;align-items:center;gap:9px}
+.storage-row {min-height:31px}
+.storage-row i {width:9px;height:9px;border-radius:50%}
+.storage-row span {margin-left:auto}
+.storage-actions {margin-top:18px;flex-wrap:wrap}
+.storage-actions .button {flex:1}
+.storage-help {border-top:1px solid var(--border);margin-top:20px;padding-top:13px;color:#52627e}
+.storage-help p {margin:0 0 6px}
+.storage-help ol {line-height:1.75;padding-left:20px;margin:10px 0}
+.storage-folder button:not(.button) {color:var(--blue);font-size:13px;background:transparent;border:0;padding:3px 0}
+.storage-folder button:not(.button):hover {text-decoration:underline}
+.storage-path {background:#f2f5fa;border-radius:7px;padding:8px 11px;margin-bottom:8px}
+.storage-path code {flex:1;min-width:0;overflow-wrap:anywhere;user-select:all;font-size:12px}
+.storage-folder [role=alert] {color:#a64322;margin:8px 0 0}

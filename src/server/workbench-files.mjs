@@ -50,10 +50,11 @@ export function createWorkbenchFiles(root){
     const next=pending.then(()=>save(projectId,input));
     pending=next.catch(()=>{});
     return next;
-  },async open(){
-    // Only the fixed runtime directory can be opened by a UI click.
+  },async open(exportsOnly=false){
+    const target=exportsOnly?join(root,'exports'):root;
+    if(!(await lstat(target)).isDirectory())throw fail('文件夹不可用。');
     if(process.platform==='darwin'){
-      await promisify(execFile)('/usr/bin/open',[root]);
+      await promisify(execFile)('/usr/bin/open',[target]);
       return {opened:true};
     }
     return {opened:false};
