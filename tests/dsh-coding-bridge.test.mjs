@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {setTimeout as wait} from 'node:timers/promises';
@@ -80,9 +80,7 @@ test('a rejected web bridge resumes over the plugin child, pauses safely and fin
   assert.equal(failed.error.code,'AI_BRIDGE_AUTH');
   assert.equal(rejected,1);
   assert.equal((await call(book)).readingPartial,true);
-  const receipts=(await call('/api/ai-receipts')).items;
-  assert.equal(receipts.filter(r=>r.bridgeStatus===401).length,2);
-  assert.doesNotMatch(JSON.stringify(receipts),/internal-body|样本|材料2|study/);
+  assert.equal((await send('/api/ai-receipts')).error.code,'NOT_FOUND');
   await old.close();
   old=null;
 
@@ -116,9 +114,6 @@ test('a rejected web bridge resumes over the plugin child, pauses safely and fin
     }},
   });
   entry=await plugin.start();
-  const snapshot=await call('/api/ai-receipts');
-  assert.equal(snapshot.bridge,'ipc');
-  assert.match(snapshot.pluginVersion,/^\d+\.\d+\.\d+$/);
   const draft=await call(book,await action({...generate,resumeReading:true}));
   assert.ok(draft.pilot.count>0);
   assert.ok(reads.length>0&&reads.every(name=>name==='材料2.txt'));
@@ -152,8 +147,6 @@ test('a rejected web bridge resumes over the plugin child, pauses safely and fin
   assert.equal(afterRestart.stage,'paused');
   assert.equal(afterRestart.coverage.completed,1);
   assert.equal(afterRestart.unresolvedBatchCount,0);
-  const stopped=(await call('/api/ai-receipts')).items.find(r=>r.phase==='coding.run');
-  assert.equal(stopped.outcome,'cancelled');
   await call(task+'/resume',await taskOptions());
   const done=await settled();
   assert.equal(completedWindows.length,done.coverage.total);
@@ -165,8 +158,6 @@ test('a rejected web bridge resumes over the plugin child, pauses safely and fin
   await call(task+'/review-all',await action({researchRunId:run.id}));
   const layer=await call(base+'/coding-layer');
   assert.deepEqual(layer.codings.map(c=>c.documentId).sort(),[...sourceIds].sort());
+  await assert.rejects(stat(join(dir,'ai-receipts.json')),{code:'ENOENT'});
   assert.ok(sessions.length>4&&sessions.every(id=>id==='study'));
-  const recent=(await call('/api/ai-receipts')).items;
-  assert.ok(recent.some(r=>r.phase==='codebook'&&r.mode==='resume'&&r.outcome==='success'));
-  assert.ok(recent.some(r=>r.phase==='model.batch'&&r.provider==='test'&&r.attempts===1));
 });

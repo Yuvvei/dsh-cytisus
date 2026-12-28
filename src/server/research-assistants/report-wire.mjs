@@ -97,12 +97,11 @@ function normalizeSyntax(text){
   return parseCleanJSON(out);
 }
 
-export function parseReportReply(text,{lines=false,annotate}={}){
+export function parseReportReply(text,{lines=false}={}){
   if(typeof text!=='string'||!text.trim())throw invalid(lines);
   const body=text.trim().replace(/^```(?:json|plaintext|text)?([\s\S]*)```$/iu,'$1').trim();
   if(lines&&/^概述[:：]/u.test(body)){
     const result=parseLines(body);
-    annotate?.({check:'report-lines'});
     return result;
   }
   // Accept a complete JSON reply even when the model ignored the fallback prompt.
@@ -116,6 +115,5 @@ export function parseReportReply(text,{lines=false,annotate}={}){
     try{result=normalizeSyntax(body);}
     catch{throw invalid(lines);}
   }
-  annotate?.({check:'report-json-normalized'});
   return result;
 }

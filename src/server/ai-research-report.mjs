@@ -34,7 +34,7 @@ const bytes=value=>Buffer.byteLength(JSON.stringify(value));
 const settledErrors=new Set(['AUTO_CODING_SETTLED_INVALID_RESPONSE','AUTO_CODING_BATCH_TOO_LARGE',
   'IDENTITY_REQUIRED','INVALID_AI_REPORT_RESULT']);
 
-export function createAIResearchReport({dataDir,domain,research,autoCoding,model,monitor}) {
+export function createAIResearchReport({dataDir,domain,research,autoCoding,model}) {
   const hosted=typeof model?.withSession==='function';
   const available=hosted||typeof model?.generateAIReport==='function';
   const active=new Set(),jobs=new Map();
@@ -429,8 +429,7 @@ export function createAIResearchReport({dataDir,domain,research,autoCoding,model
                 throw error;
               }
             };
-            const result=await (monitor?monitor.measure('report.check',{runId:id,assistant:value.run.protocol.assistant,
-              mode:payload.phase,repair:Boolean(payload.repair)},check):check());
+            const result=await check();
             signal?.throwIfAborted();
             record={...record,pending:null};
             return result;

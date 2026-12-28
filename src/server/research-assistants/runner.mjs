@@ -91,7 +91,7 @@ export function normalizeWindows(value){
     {...row,candidates:row.candidates.map(expandCandidate)}:row);
 }
 
-export function createResearchAssistantModel({ai,monitor}) {
+export function createResearchAssistantModel({ai}) {
   if (typeof ai?.complete!=='function') throw new TypeError('研究助手需要模型传输适配器。');
   async function call(phase,payload,code,{assistant,signal,taskId,codebookReading,managedCoding}={},validate=result=>result) {
     const projectPayload=phase==='batch'?codingPayload(payload,assistant):payload;
@@ -116,40 +116,30 @@ export function createResearchAssistantModel({ai,monitor}) {
       phase==='codebook'?'synthesis':phase==='chat'?null:'report';
     const maxTokens=phase==='chat'?undefined:outputBudget(researchPhase,Boolean(payload.repair));
     let previous;
-    const attempt=(system,prompt,repair=false,formatOnly=false)=>{
+    const attempt=async(system,prompt,repair=false,formatOnly=false)=>{
       const budget=formatOnly?32000:maxTokens;
-      const work=async annotate=>{
-        signal?.throwIfAborted();
-        const response=await ai.complete({
-          system,prompt,...(budget?{maxTokens:budget}:{providerOutputBudget:true}),
-          temperature:0.1,sessionReasoning:assistant!==undefined,retryEmptyReasoning:phase==='chat',
-          ...(managedCoding?{managedCoding:true}:{}),...(researchPhase?{researchPhase}:{}),
-          ...(phase==='material'&&codebookReading?{codebookReading:true}:{}),
-          ...(phase==='codebook'?{codebookSynthesis:true,compactRetry:payload.compactRetry===true}:{}),signal,
-        });
-        if(annotate&&response){
-          const {provider,model,attempts,effectiveMaxTokens,reasoningEffort,finishReason,text,usage,firstTextMs,firstParagraphMs}=response;
-          annotate({provider,model,attempts,effectiveMaxTokens,reasoningEffort,finishReason,usage,firstTextMs,firstParagraphMs,
-            outputBytes:typeof text==='string'?Buffer.byteLength(text):undefined});
-        }
-        signal?.throwIfAborted();
-        if(phase==='material'&&!repair)previous=response?.text;
-        if(['batch','material'].includes(phase)&&['length','max_tokens','max-tokens'].includes(response?.finishReason))
-          throw fail('AI_OUTPUT_LIMIT','模型输出未完成，不能采用截断结果。');
-        if(phase==='codebook'&&['length','max_tokens','max-tokens'].includes(response?.finishReason))
-          throw fail('AI_OUTPUT_LIMIT','码本综合达到模型输出上限。');
-        if(phase==='report'&&['length','max_tokens','max-tokens'].includes(response?.finishReason)){
-          throw Object.assign(fail(code,'报告回复达到输出上限，请精简本段。'),{status:422,diagnostic:'report-truncated'});
-        }
-        const parsed=phase==='report'?parseReportReply(response?.text,{lines,annotate}):parseModelJSON(response?.text,code);
-        if(formatOnly&&!sameReading(previous,parsed)){
-          throw Object.assign(fail(code,'格式修复改变了阅读内容。'),{diagnostic:'invalid-json'});
-        }
-        return validate(phase==='batch'?normalizeWindows(parsed):parsed);
-      };
-      return monitor?monitor.measure('model.'+phase,{assistant,runId:taskId,maxTokens:budget,
-        inputBytes:Buffer.byteLength(system)+Buffer.byteLength(prompt),repair:Boolean(repair||payload.repair||payload.selectionCitationRepair),
-        mode:phase==='report'?(lines?'lines':payload.phase??payload.mode):phase==='material'||payload.mode==='pilot'?payload.mode:undefined},work):work();
+      signal?.throwIfAborted();
+      const response=await ai.complete({
+        system,prompt,...(budget?{maxTokens:budget}:{providerOutputBudget:true}),
+        temperature:0.1,sessionReasoning:assistant!==undefined,retryEmptyReasoning:phase==='chat',
+        ...(managedCoding?{managedCoding:true}:{}),...(researchPhase?{researchPhase}:{}),
+        ...(phase==='material'&&codebookReading?{codebookReading:true}:{}),
+        ...(phase==='codebook'?{codebookSynthesis:true,compactRetry:payload.compactRetry===true}:{}),signal,
+      });
+      signal?.throwIfAborted();
+      if(phase==='material'&&!repair)previous=response?.text;
+      if(['batch','material'].includes(phase)&&['length','max_tokens','max-tokens'].includes(response?.finishReason))
+        throw fail('AI_OUTPUT_LIMIT','模型输出未完成，不能采用截断结果。');
+      if(phase==='codebook'&&['length','max_tokens','max-tokens'].includes(response?.finishReason))
+        throw fail('AI_OUTPUT_LIMIT','码本综合达到模型输出上限。');
+      if(phase==='report'&&['length','max_tokens','max-tokens'].includes(response?.finishReason)){
+        throw Object.assign(fail(code,'报告回复达到输出上限，请精简本段。'),{status:422,diagnostic:'report-truncated'});
+      }
+      const parsed=phase==='report'?parseReportReply(response?.text,{lines}):parseModelJSON(response?.text,code);
+      if(formatOnly&&!sameReading(previous,parsed)){
+        throw Object.assign(fail(code,'格式修复改变了阅读内容。'),{diagnostic:'invalid-json'});
+      }
+      return validate(phase==='batch'?normalizeWindows(parsed):parsed);
     };
     try{return await attempt(system,prompt);}
     catch(error){

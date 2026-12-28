@@ -139,7 +139,7 @@ function groundDraft(raw,samples,state,targetDepth,adaptiveDepth) {
   return {revision:1,targetDepth:adaptiveDepth?actualDepth:targetDepth,items,gaps};
 }
 
-export function createAutoCodebookWorkflow({dataDir,domain,research,workflow,model,monitor}) {
+export function createAutoCodebookWorkflow({dataDir,domain,research,workflow,model}) {
   const directory=join(dataDir,'auto-codebook-drafts');
   const generating=new Set(), active=new Set();
   const hosted=typeof model?.withSession==='function';
@@ -387,7 +387,7 @@ export function createAutoCodebookWorkflow({dataDir,domain,research,workflow,mod
                 return groundDraft(patch?applyPatch(patch,result):result,samples,state,targetDepth,input.adaptiveDepth);
               } finally {clearInterval(heartbeat);}
             };
-            return monitor?monitor.measure('codebook.check',{runId,assistant,repair:Boolean(payload.repair)},check):check();
+            return check();
           };
           let draft,repaired=false;
           try {
@@ -442,7 +442,7 @@ export function createAutoCodebookWorkflow({dataDir,domain,research,workflow,mod
                 });
             }catch(error){
               signal?.throwIfAborted();
-              pilot={count:0,issues:['试编码未完成，请核对 AI 回执并人工试编后再批准。']};
+              pilot={count:0,issues:['试编码未完成，请人工试编并核对结果后再批准。']};
             }
             signal?.throwIfAborted();
           }

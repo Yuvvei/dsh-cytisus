@@ -13,7 +13,7 @@ export function StorageFolder({notify}){
     }catch{setError('无法打开文件夹，请复制路径后手动打开。');}
   };
   return <div className="storage-folder">
-    <p>本机的研究项目、助手会话、分析草稿、编码进度、AI 回执和导出记录集中存放在这里。</p>
+    <p>本机的研究项目、助手会话、分析草稿、编码进度和导出记录集中存放在这里。</p>
     <code>{path||'正在读取路径…'}</code>
     <p className="muted small">删除整个目录会清除全部本机项目。请先备份并完全退出 DSH。原始资料、另存文件及交付到桌面的副本需单独管理。</p>
     {error?<p role="alert">{error}</p>:null}

@@ -1,6 +1,5 @@
 import {FRAME_ANCESTORS} from './frame-policy.mjs';
 import {createWorkbenchFiles} from './workbench-files.mjs';
-import {createAIMonitor} from './ai-monitor.mjs';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {createAIResearchReport} from './ai-research-report.mjs';
 import {isMainModule} from './entrypoint.mjs';
@@ -103,25 +102,24 @@ export async function startServer({dataDir=DEFAULT_DATA_DIR,port=0,uiDir=resolve
   const research=createResearchManager({domain,workflow});
   const checkpoints=createAutoCodingCheckpointStore(dataDir);
   const workbenchFiles=createWorkbenchFiles(dataDir);
-  const monitor=await createAIMonitor(dataDir,{version:process.env.CYTISUS_DSH_PLUGIN_VERSION});
-  const autoCoding=createAutoCodingBatchRunner({domain,workflow,checkpoints,research,monitor});
+  const autoCoding=createAutoCodingBatchRunner({domain,workflow,checkpoints,research});
   const scenes=createSceneApi(domain);
   const dshSession=new AsyncLocalStorage();
   const dshAI=createDshAI({url:process.env.CYTISUS_DSH_AI_URL,token:process.env.CYTISUS_DSH_AI_TOKEN,transport:aiTransport,getContext:()=>dshSession.getStore()});
   const scopedWorkbench=Boolean(chatDesktopDir&&dshAI.available);
   const projectCodingActions=new Set(['create_code','update_code','delete_code','merge_codes','apply_coding','propose_coding',
     'accept_suggestions','reject_suggestion','remove_coding','remove_codings']);
-  const dshModel=dshAI.available?createResearchAssistantModel({ai:dshAI,monitor}):null;
+  const dshModel=dshAI.available?createResearchAssistantModel({ai:dshAI}):null;
   const model=offlineTrial?autoCodingTestModel:dshModel;
-  autoCodebook=createAutoCodebookWorkflow({dataDir,domain,research,workflow,model,monitor});
-  const aiReport=createAIResearchReport({dataDir,domain,research,autoCoding,model,monitor});
+  autoCodebook=createAutoCodebookWorkflow({dataDir,domain,research,workflow,model});
+  const aiReport=createAIResearchReport({dataDir,domain,research,autoCoding,model});
   const taskCoding=createTaskCoding({domain,research,autoCoding,workflow});
   async function purgeResearchArtifacts(projectId,runId,linkedTaskId) {
     await autoCodebook.removeArtifacts(projectId,runId);
     await aiReport.removeArtifacts(projectId,runId);
     await checkpoints.removeArtifacts(projectId,runId,linkedTaskId);
   }
-  const autoWorkbench=createAutoCodingWorkbench({domain,research,autoCoding,workflow,model,monitor,purgeResearchArtifacts,readMaterialContexts:autoCodebook.materialContexts,
+  const autoWorkbench=createAutoCodingWorkbench({domain,research,autoCoding,workflow,model,purgeResearchArtifacts,readMaterialContexts:autoCodebook.materialContexts,
     canDeleteResearch:runId=>!autoCodebook.isActive(runId)&&!aiReport.isActive(domain.getProject().id,runId)});
   const requireResearchAvailable=runId=>{
     if (autoWorkbench.isRemovingResearchRun(runId)) throw fail('RESEARCH_RUN_BUSY','研究任务正在变更，请刷新后再试。',409);
@@ -142,7 +140,7 @@ export async function startServer({dataDir=DEFAULT_DATA_DIR,port=0,uiDir=resolve
       throw fail('RESEARCH_REVIEW_REQUIRED','请先完成本任务的全量编码，并处理全部待确认建议。',409);
     }
   };
-  const assistantChat=createResearchAssistantChat({domain,research,model,monitor,readCodebookStatus:autoCodebook.status,
+  const assistantChat=createResearchAssistantChat({domain,research,model,readCodebookStatus:autoCodebook.status,
     readCodingStatus:autoWorkbench.status,requireResearchAvailable,
     readExports:(projectId,runId)=>readResearchExports(dataDir,projectId,runId)});
   const chatResearch=chatDesktopDir ? createChatResearch({dataDir,desktopDir:chatDesktopDir}) : null;
@@ -195,15 +193,10 @@ export async function startServer({dataDir=DEFAULT_DATA_DIR,port=0,uiDir=resolve
           if(req.method==='GET')return send(await workbenchFiles.load(id));
           if(req.method==='POST')return send(await workbenchFiles.save(id,await readJson(req)));
         }
-        if(req.method==='GET'&&pathname==='/api/ai-receipts'){
-          requireUi();
-          return send({...monitor.snapshot(),bridge:dshAI.bridge});
-        }
         if(req.method==='POST'&&pathname==='/api/research-assistant/chat'){
           requireUi();
           const input=await readJson(req,24*1024);
-          return await streamProgress((progress,signal)=>monitor.measure('chat',{runId:input.researchRunId,assistant:input.assistant},
-            ()=>assistantChat(input,progress,signal)),'研究助手未能完成请求。');
+          return await streamProgress((progress,signal)=>assistantChat(input,progress,signal),'研究助手未能完成请求。');
         }
         if (chatResearch && pathname.startsWith('/api/chat-research')) {
 
@@ -296,7 +289,7 @@ export async function startServer({dataDir=DEFAULT_DATA_DIR,port=0,uiDir=resolve
           if (research.read(prepareCoding[1]).protocol.assistant) {
             throw fail('FORBIDDEN_CHANNEL','此任务使用专用研究助手，请在工作台左侧发起。',403);
           }
-          const result=await monitor.measure('codebook.prepare',{runId:prepareCoding[1]},()=>autoCodebook.prepareFromChat(prepareCoding[1],body));
+          const result=await autoCodebook.prepareFromChat(prepareCoding[1],body);
           return send({stage:result.stage,reviewId:result.reviewId,itemCount:result.draft?.items.length??0},result.projectRevision);
         }
         const estimatePath=/^\/api\/research-runs\/([a-f0-9-]{36})\/estimate$/.exec(pathname);
@@ -325,8 +318,7 @@ export async function startServer({dataDir=DEFAULT_DATA_DIR,port=0,uiDir=resolve
             requireResearchAvailable(runId);
             if(preview)return send(await autoCodebook.preview(runId,input));
             return await streamProgress((progress,signal)=>{
-              const execute=()=>autoCodebook.execute(runId,input,progress,signal);
-              return input.action==='generate'?monitor.measure('codebook',{runId,mode:input.resumeReading?'resume':undefined},execute):execute();
+              return autoCodebook.execute(runId,input,progress,signal);
             },'码本操作未能完成。');
           }
         }
@@ -382,7 +374,7 @@ export async function startServer({dataDir=DEFAULT_DATA_DIR,port=0,uiDir=resolve
             const body=await readJson(req,operation==='resume'?160*1024:64*1024);
             requireResearchAvailable(id);
             await requireAssistantCodingReview(research.read(id));
-            return send(await monitor.measure('report',{runId:id,mode:operation??'start'},()=>aiReport.generate(id,body,undefined,operation==='resume')));
+            return send(await aiReport.generate(id,body,undefined,operation==='resume'));
           }
           if(req.method==='POST'&&operation==='pause')return send(await aiReport.pause(id));
           if(req.method==='POST'&&operation==='discard')return send(await aiReport.discard(id));
@@ -697,7 +689,6 @@ export async function startServer({dataDir=DEFAULT_DATA_DIR,port=0,uiDir=resolve
     await new Promise(resolveClose=>{server.close(resolveClose);server.closeIdleConnections?.();});
     await stopAutoCoding;
     await chatResearch?.close();
-    await monitor.flush();
     await workflow.close();domain.close();
     try{const current=JSON.parse(await readFile(runtimePath,'utf8'));if(current.pid===process.pid&&sameToken(current.agentToken,runtime.agentToken))await unlink(runtimePath);}catch(e){if(e.code!=='ENOENT')process.stderr.write(`[shutdown] ${e.message}\n`);}
     })();return closePromise;

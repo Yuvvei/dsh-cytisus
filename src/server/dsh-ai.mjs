@@ -109,7 +109,7 @@ export function createDshAI({ url, token, transport, getContext, timeoutMs = CHA
       if (response.status === 503) fail('AI_UNAVAILABLE', '请先在 DSH 当前对话中选择可用的模型，然后重试。', 503);
       if (response.status === 429) fail('AI_RATE_LIMIT', 'DSH 模型暂时限流，请稍后再试。', 429);
       if (response.status === 504) fail('AI_TIMEOUT', '等待 DSH 模型超时。你可以继续手工编码。', 504);
-      bridgeFailure('AI_BRIDGE_FAILED', '本机 DSH 没有返回可识别的模型回执。请查看 AI 回执后继续。', response.status);
+      bridgeFailure('AI_BRIDGE_FAILED', '本机 DSH 没有返回可识别的模型回执。请检查 DSH 模型连接后继续。', response.status);
     }
     let data;
     try { data = JSON.parse(raw); } catch { bridgeFailure('AI_BRIDGE_FAILED', '本机 DSH 返回了无法解析的回执。请重新打开 DSH 后继续。'); }
