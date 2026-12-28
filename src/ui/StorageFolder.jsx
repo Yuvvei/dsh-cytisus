@@ -17,7 +17,7 @@ export function StorageFolder({notify}){
     const controller=new AbortController();
     request(endpoint,{signal:controller.signal}).then(({result})=>{
       setPath(result.directory);
-      if(!result.usage)setError('请重新加载 DSH 以启用空间统计。');
+      if(!result.usage)setError('请重启当前宿主应用，再查看空间用量。');
       setUsage(result.usage);
     }).catch(e=>{if(!controller.signal.aborted)setError(errorMessage(e));});
     return ()=>controller.abort();
@@ -60,13 +60,13 @@ export function StorageFolder({notify}){
       {help?<div>
         <ol>
           <li>备份并检查需要保留的项目，记下下方路径。</li>
-          <li>卸载 Cytisus，完全退出 DSH。</li>
+          <li>卸载 Cytisus，然后完全退出当前宿主应用。</li>
           <li>在访达中按 ⌘⇧G，粘贴路径。确认文件夹只含 Cytisus 数据后，将该文件夹移入废纸篓。</li>
         </ol>
         {path?<div className="storage-path"><code>{path}</code>
           <button onClick={()=>copyText(path).then(()=>notify('路径已复制')).catch(()=>setError('请选中路径手动复制。'))}>复制路径</button>
         </div>:null}
-        <p>请保留 DSH 主目录。原件、桌面交付、另存文件和 DSH 会话需单独管理。</p>
+        <p>请勿删除宿主应用的数据主目录。原始资料、桌面交付文件、另存副本以及宿主应用中的会话和附件需单独管理。</p>
       </div>:null}
     </div>
     {error?<p role="alert">{error}</p>:null}
