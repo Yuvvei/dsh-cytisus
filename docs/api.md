@@ -2,7 +2,7 @@
 
 [返回首页](../README.md) · [安装与更新](installation.md) · [数据与费用](privacy.md)
 
-适用版本为 DSH 插件 **0.5.1**、工作台 **1.3.1**。本文供开发者和验收人员核对插件行为。接口随插件版本演进，未承诺跨版本兼容。
+适用版本为 DSH 插件 **0.6.0**、工作台 **1.4.0**。本文供开发者和验收人员核对插件行为。接口随插件版本演进，未承诺跨版本兼容。
 
 | 调用方 | 接口 | 使用条件 |
 | --- | --- | --- |
@@ -174,6 +174,10 @@ JS
 
 | 方法和路径 | 输入 | 业务结果 result |
 | --- | --- | --- |
+| `GET /api/workbench-files` | 仅 UI | 实际数据路径 directory 和用量 usage。research、exports、temporary 以字节为单位，cleanable 为可清理文件数，partial 表示统计可能不完整 |
+| `POST /api/workbench-files` | 仅 UI，空对象 | 打开插件数据目录 |
+| `POST /api/workbench-files/exports` | 仅 UI，空对象 | 打开固定的 exports 目录 |
+| `POST /api/workbench-files/clean` | 仅 UI，空对象 | 只清理超过 24 小时的导入临时 PDF，返回清理后的用量、删除数量 removed 和大小 removedBytes |
 | `GET /api/state` | 无 | 项目、文档、代码、正式编码和建议等状态 |
 | `GET /api/project-identity` | 无 | 当前项目身份和文件来源信息 |
 | `GET /api/documents/{id}` | 路径中的文档 ID | 元数据及正文 text，Agent 响应不含排版字段 |

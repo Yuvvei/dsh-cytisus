@@ -94,8 +94,6 @@
 .report-progress > div:first-child { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:6px; margin-bottom:10px; font-size:13px; color:#254493; }
 .report-progress span { color:#5a6e94; font-variant-numeric:tabular-nums; }
 .report-progress .resume-status-track { background:#dce7fc; height:6px; }
-.storage-folder code { display:block; padding:12px; background:#f2f5fa; border-radius:8px; overflow-wrap:anywhere; user-select:all; }
-.storage-folder .research-actions { justify-content:flex-end; }
 .research-comparison { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px;margin-top:12px }
 .research-comparison section { min-width:0;overflow-wrap:anywhere }
 .research-comparison select,.workflow-report-section>select { width:100%;max-width:100% }

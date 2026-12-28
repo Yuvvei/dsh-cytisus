@@ -1,3 +1,4 @@
+import {storageUsage} from './local-storage.mjs';
 import {FRAME_ANCESTORS} from './frame-policy.mjs';
 import {createWorkbenchFiles} from './workbench-files.mjs';
 import {AsyncLocalStorage} from 'node:async_hooks';
@@ -184,8 +185,14 @@ export async function startServer({dataDir=DEFAULT_DATA_DIR,port=0,uiDir=resolve
         };
         if(pathname==='/api/workbench-files'){
           requireUi();
-          if(req.method==='GET')return send({directory:dataDir});
+          if(req.method==='GET')return send({directory:dataDir,usage:await storageUsage(dataDir)});
           if(req.method==='POST')return send(await workbenchFiles.open());
+        }
+        if(req.method==='POST' && (pathname==='/api/workbench-files/clean' || pathname==='/api/workbench-files/exports')){
+          requireUi();
+          if(Object.keys(await readJson(req,1024)).length)throw fail('INVALID_INPUT','无需指定文件或路径。');
+          if(pathname.endsWith('/exports'))return send(await workbenchFiles.open(true));
+          return send(await storageUsage(dataDir,{clean:true}));
         }
         if(pathname==='/api/workbench-chats'){
           requireUi();

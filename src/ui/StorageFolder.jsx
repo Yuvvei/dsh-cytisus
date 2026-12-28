@@ -1,25 +1,74 @@
 import React,{useEffect,useState} from 'react';
 import {request,copyText,errorMessage} from './api.js';
+import './StorageFolder.css';
+
+const endpoint='/api/workbench-files';
+const categories=[['research','研究数据'],['exports','导出文件'],['temporary','临时文件']];
+function size(bytes){
+  let unit=0;
+  while(bytes>=1000 && unit<4){bytes/=1000;unit++;}
+  return Number(bytes.toFixed(1))+' '+['B','KB','MB','GB','TB'][unit];
+}
 
 export function StorageFolder({notify}){
-  const [path,setPath]=useState(''),[error,setError]=useState('');
+  const [path,setPath]=useState(''),[usage,setUsage]=useState(null);
+  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[help,setHelp]=useState(false);
   useEffect(()=>{
-    request('/api/workbench-files').then(({result})=>setPath(result.directory)).catch(e=>setError(errorMessage(e)));
+    const controller=new AbortController();
+    request(endpoint,{signal:controller.signal}).then(({result})=>{
+      setPath(result.directory);
+      if(!result.usage)setError('请重新加载 DSH 以启用空间统计。');
+      setUsage(result.usage);
+    }).catch(e=>{if(!controller.signal.aborted)setError(errorMessage(e));});
+    return ()=>controller.abort();
   },[]);
-  const open=async()=>{
+  async function act(action){
+    setBusy(true);
+    setError('');
     try{
-      const {result}=await request('/api/workbench-files',{method:'POST',body:'{}'});
-      if(!result.opened)setError('请复制下方路径，在文件管理器中打开。');
-    }catch{setError('无法打开文件夹，请复制路径后手动打开。');}
-  };
+      const {result}=await request(endpoint+action,{method:'POST',body:'{}'});
+      if(action==='/clean'){
+        setUsage(result);
+        notify(result.removed?'已清理 '+size(result.removedBytes)+' 临时文件':'没有清理任何文件');
+      }else if(!result.opened)throw new Error('打开失败');
+    }catch(e){
+      if(action==='/clean')setError(errorMessage(e));
+      else{setHelp(true);setError('无法打开文件夹，请复制下方路径并在访达中打开。');}
+    }finally{setBusy(false);}
+  }
+  const total=usage && usage.research+usage.exports+usage.temporary;
   return <div className="storage-folder">
-    <p>本机的研究项目、助手会话、分析草稿、编码进度和导出记录集中存放在这里。</p>
-    <code>{path||'正在读取路径…'}</code>
-    <p className="muted small">删除整个目录会清除全部本机项目。请先备份并完全退出 DSH。原始资料、另存文件及交付到桌面的副本需单独管理。</p>
-    {error?<p role="alert">{error}</p>:null}
-    <div className="research-actions">
-      <button className="button" disabled={!path} onClick={()=>copyText(path).then(()=>notify('路径已复制')).catch(()=>setError('请选中路径手动复制。'))}>复制路径</button>
-      <button className="button primary" disabled={!path} onClick={open}>打开文件夹</button>
+    {usage?<section aria-label="插件数据用量">
+      <div className="storage-total">已使用 <strong>{size(total)}</strong></div>
+      <div className="storage-bar" aria-hidden="true">{categories.map(([key])=>
+        <span key={key} className={key} style={{flex:usage[key]}}/>)}</div>
+      {categories.map(([key,label])=><div key={key} className="storage-row">
+        <i className={key} aria-hidden="true"/>{label}
+        {key==='exports' && usage.exports>0?<button disabled={busy} onClick={()=>act('/exports')} aria-label="查看导出文件夹">查看 ↗</button>:null}
+        <span>{size(usage[key])}</span>
+      </div>)}
+      {usage.partial?<p role="alert">部分文件无法检查或清理，统计可能不完整。</p>:null}
+    </section>:!error?<p role="status">正在统计本地数据…</p>:null}
+    <div className="storage-actions">
+      <button className="button primary" disabled={!path||busy} onClick={()=>act('')}>打开数据文件夹</button>
+      <button className="button" disabled={!usage?.cleanable||busy} onClick={()=>act('/clean')}>清理临时文件</button>
     </div>
+    {usage?.temporary>0?<p className="muted small">只清理超过 24 小时的 PDF 导入临时副本。</p>:null}
+    <div className="storage-help">
+      <p>仅统计插件数据目录。卸载插件后，这些数据仍会保留。</p>
+      <button aria-expanded={help} onClick={()=>setHelp(!help)}>如何彻底删除数据？ <span aria-hidden="true">{help?'⌃':'⌄'}</span></button>
+      {help?<div>
+        <ol>
+          <li>备份并检查需要保留的项目，记下下方路径。</li>
+          <li>卸载 Cytisus，完全退出 DSH。</li>
+          <li>在访达中按 ⌘⇧G，粘贴路径。确认文件夹只含 Cytisus 数据后，将该文件夹移入废纸篓。</li>
+        </ol>
+        {path?<div className="storage-path"><code>{path}</code>
+          <button onClick={()=>copyText(path).then(()=>notify('路径已复制')).catch(()=>setError('请选中路径手动复制。'))}>复制路径</button>
+        </div>:null}
+        <p>请保留 DSH 主目录。原件、桌面交付、另存文件和 DSH 会话需单独管理。</p>
+      </div>:null}
+    </div>
+    {error?<p role="alert">{error}</p>:null}
   </div>;
 }
