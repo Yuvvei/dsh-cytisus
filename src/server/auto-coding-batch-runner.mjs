@@ -29,7 +29,7 @@ export function nextMaterialWindow(plan,{pendingWindowIds,windowAttempts}){
   return plan[next];
 }
 
-export function createAutoCodingBatchRunner({domain,workflow,checkpoints,research,monitor}) {
+export function createAutoCodingBatchRunner({domain,workflow,checkpoints,research}) {
   const active = new Set();
   const activeReports = new Set();
   const taskKey = (projectId,taskId)=>JSON.stringify([projectId,taskId]);
@@ -184,7 +184,7 @@ export function createAutoCodingBatchRunner({domain,workflow,checkpoints,researc
       if (latest.project.id!==projectId || fingerprint(currentPlan.flatMap(item=>item.entries.map(entry=>entry.id)))!==planHash) {
         throw fail('STALE_AUTO_CODING_PLAN','原文或码本已变化，请重新核对任务。');
       }
-      const check=async annotate=>{
+      const check=async()=>{
         const context={requestId:batchId,taskId};
         if(control&&batch.entries.length===1&&checkpoints.readingNotes){
           const windowId=batch.entries[0].id;
@@ -195,13 +195,9 @@ export function createAutoCodingBatchRunner({domain,workflow,checkpoints,researc
           };
         }
         const results=await codeWithRecovery(batch,payload=>generate(payload,context),control);
-        const invalidWindows=results.filter(item=>item.status==='retry').length;
-        const invalidCandidates=results.reduce((total,item)=>total+(item.validationIssues??0),0);
-        if(invalidWindows||invalidCandidates)annotate?.({code:'AI_CODING_VALIDATION_WARNING',invalidWindows,invalidCandidates,
-          rejectionCounts:results.map(item=>item.rejectionCounts)});
         return results;
       };
-      const results=await (monitor?monitor.measure('coding.batch',{runId:researchRunId},check):check());
+      const results=await check();
       const windows = [];
       for (const result of results) {
         if (result.status!=='review') continue;
@@ -425,8 +421,7 @@ export function createAutoCodingBatchRunner({domain,workflow,checkpoints,researc
         throw fail('AUTO_CODING_WINDOW_UNAVAILABLE','本次进度已改变，请刷新。');
       await checkpoints.advance(projectId,taskId,{action:'retry-failed',planHash:progress.planHash});
     },
-    generateLinkedReport:input=>monitor?monitor.measure('coding.report',{runId:input.researchRunId},()=>generateLinkedReport(input)):
-      generateLinkedReport(input),
+    generateLinkedReport,
     readStatus,readReceipts,
     isActive(taskId) {
       const key=taskKey(domain.getState().project.id,taskId);

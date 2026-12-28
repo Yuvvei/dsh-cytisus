@@ -107,7 +107,7 @@ export function resumeView(task = {}) {
       tone = 'blocked';
       title = '需要先完成对账';
       detail = `已完成 ${tally.done} 个窗口，${unresolved>0?unresolved+' 个':''}模型批次的结果未确认。`+
-        '请先核对已保存的建议和 AI 回执。为避免重复计费，当前任务暂停重发。';
+        '请先核对已保存的建议和任务进度。为避免重复计费，当前任务暂停重发。';
       action = {label: '待对账，暂不能重发', disabled: true, reason: 'reconcile-pending'};
       break;
     case 'awaiting-review':

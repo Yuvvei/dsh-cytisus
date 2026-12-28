@@ -34,7 +34,7 @@ const schemas = {
 };
 const fail = (code,message,status=409)=>Object.assign(new Error(message),{code,status});
 
-export function createAutoCodingWorkbench({domain,research,autoCoding,workflow,model,monitor,readMaterialContexts=async()=>({}),canDeleteResearch=()=>true,purgeResearchArtifacts}) {
+export function createAutoCodingWorkbench({domain,research,autoCoding,workflow,model,readMaterialContexts=async()=>({}),canDeleteResearch=()=>true,purgeResearchArtifacts}) {
   const hosted = typeof model?.withSession==='function';
   const batch = hosted || typeof model?.generateBatch==='function';
   const report = hosted || typeof model?.generateReport==='function';
@@ -84,7 +84,7 @@ export function createAutoCodingWorkbench({domain,research,autoCoding,workflow,m
     pauses.delete(key);
     const controller=new AbortController();
     controllers.set(key,controller);
-    const work=async annotate=>{
+    const work=async()=>{
       const planCache={};
       let stalled=0;
       while (!closing&&!pauseRequested.has(key)&&domain.getState().project.id===projectId) {
@@ -115,9 +115,8 @@ export function createAutoCodingWorkbench({domain,research,autoCoding,workflow,m
         stalled=after.coverage.completed>before.coverage.completed?0:stalled+1;
         if (stalled>=4) throw fail('AUTO_CODING_NO_PROGRESS','有资料连续未通过模型校验，已暂停。请核对后继续。');
       }
-      if(pauseRequested.has(key)||controller.signal.aborted)annotate?.({code:'AI_CANCELLED'});
     };
-    const job=Promise.resolve().then(()=>monitor?monitor.measure('coding.run',{runId:researchRunId},work):work()).catch(error=>{
+    const job=Promise.resolve().then(work).catch(error=>{
       const message=error.code==='AUTO_CODING_RESERVATION_DENIED'
         ?'批量编码额度暂不足。额度恢复后可以继续，已完成的进度会保留。':error.message;
       pauses.set(key,message);

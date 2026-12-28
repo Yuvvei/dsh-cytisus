@@ -80,7 +80,7 @@ function describeProgress(task) {
   }
 }
 
-export function createResearchAssistantChat({domain,research,readCodebookStatus,readCodingStatus,model,monitor,requireResearchAvailable,readExports=async()=>[]}) {
+export function createResearchAssistantChat({domain,research,readCodebookStatus,readCodingStatus,model,requireResearchAvailable,readExports=async()=>[]}) {
   return async (raw,onProgress,signal)=>{
     signal?.throwIfAborted();
     const parsed=input.safeParse(raw);
@@ -254,17 +254,14 @@ export function createResearchAssistantChat({domain,research,readCodebookStatus,
       const materialPayload={...payload,materials:{
         scope,sources:corpus.samples.map(({id,name,start,end,text})=>({id,name,start,end,text})),notes:corpus.materialNotes.map(note=>({...note,name:corpus.samples.find(item=>note.sampleIds.includes(item.id))?.name})),
       }};
-      const checkAnswer=async (input,annotate)=>{
+      const evaluateAnswer=async input=>{
         const result=await model.explainWorkflow(input,{assistant,signal});
         const current=domain.getState();
         if(current.project.id!==state.project.id||current.project.revision!==state.project.revision)throw stale();
         const citations=citationsFrom(result,corpus.samples,selectionEvidence);
         const valid=citations.length===(result.citations??[]).length&&(citations.length>0||!corpus.samples.length);
-        if(!valid)annotate?.({code:'AI_CHAT_CITATIONS_INVALID'});
         return {result,citations,valid};
       };
-      const evaluateAnswer=input=>monitor?monitor.measure('chat.check',{runId:run.id,assistant,repair:input.selectionCitationRepair},
-        annotate=>checkAnswer(input,annotate)):checkAnswer(input);
       let answer=await evaluateAnswer(materialPayload);
       if(selectionEvidence&&!answer.valid){
         onProgress?.({label:'正在重新核对选段引文'});
