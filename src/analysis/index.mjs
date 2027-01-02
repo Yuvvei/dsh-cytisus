@@ -122,7 +122,7 @@ function queryOptions(snapshot, query = {}) {
   return { sourceIds, codeIds, caseIds, text: query.text ?? '', caseSensitive: query.caseSensitive ?? true, actors: query.actors === undefined ? null : [...new Set(query.actors)].sort(cmp), scope, cooccurrence, caseAttributes: Object.fromEntries(Object.keys(caseAttributes).sort(cmp).map((key) => [key, caseAttributes[key]])), filterCases: query.caseIds !== undefined || Object.keys(caseAttributes).length > 0 };
 }
 
-function findMatches(source, text, caseSensitive, budget) {
+export function findMatches(source, text, caseSensitive, budget) {
   if (!text) return [];
   // Case folding can change string length (e.g. İ), so match over original
   // code points and retain original UTF-16 coordinates rather than index a

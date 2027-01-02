@@ -492,6 +492,9 @@ export function App(){
         ?target.threadId:null;
       if(codingTask.loaded)requestedChat.current=null;
       window.parent.postMessage({type:'cytisus:expert-workspace',projectId,
+        taskVersion:JSON.stringify([workspaceGeneration,task?.codebookDraftSession,task?.inputsSha256]),
+        taskInfo:task?[task.title,({inductive:'归纳',deductive:'演绎',hybrid:'混合'})[task.protocol.approach],
+          ({prepared:'准备',reading:'阅读',coding:'编码',synthesizing:'综合',ready:'已确认'})[task.stage]].filter(Boolean).join(' · '):'',
         runId:task?.id??null,role,threadId},'*');
     };
     publishWorkspace();
@@ -526,9 +529,15 @@ export function App(){
       }
       if(data?.type==='cytisus:expert-locate'&&data.projectId===projectId){
         const hit=data.citation;
-        if(Number.isSafeInteger(hit?.start)&&Number.isSafeInteger(hit?.end)){
+        const stale=()=>notify('引文或研究任务已变化，请重新检索。');
+        if(!task||task.id!==data.runId||role!==data.role||!task.protocol.sourceIds.includes(hit?.documentId)||
+          !Number.isSafeInteger(hit.start)||!Number.isSafeInteger(hit.end)||hit.start<0||hit.start>=hit.end)return stale();
+        try{
+          const {result:doc}=await request('/api/documents/'+encodeURIComponent(hit.documentId),{signal:lookup.signal});
+          if(lookup.signal.aborted)return;
+          if(hit.sha256!==doc.sha256||hit.end>doc.text.length||doc.text.slice(hit.start,hit.end)!==hit.quote)return stale();
           await locateReportEvidence(hit.documentId,hit.start,hit.end,hit.sha256);
-        }
+        }catch(error){if(!lookup.signal.aborted)notify(errorMessage(error));}
         return;
       }
       const port=event.ports[0];
@@ -541,18 +550,23 @@ export function App(){
         if(!task||task.id!==data.runId||role!==data.role){
           reply({error:'请先创建或选择研究项目，再向对应助手发送消息。'});return;
         }
-        const {result}=await request('/api/research-assistant/chat',{method:'POST',signal:controller.signal,onProgress:progress=>reply({progress}),body:JSON.stringify({
-          projectId,message:data.message,assistant:role,history:data.history,
+        const revision=stateRef.current.project.revision;
+        const input={
+          projectId,message:data.message,assistant:role,history:data.history,threadId:data.threadId,followUp:data.followUp,
           researchRunId:task.id,activeResearchRunId:task.id,
-        })});
-        if(stateRef.current.project.id!==projectId){reply({error:'工作区已切换，请重新发送。'});return;}
+        };
+        // Preserve the current question and the existing request limit for escaped text.
+        const encoder=new TextEncoder();
+        while(input.history?.length&&encoder.encode(JSON.stringify(input)).length>24*1024)input.history=input.history.slice(1);
+        const {result}=await request('/api/research-assistant/chat',{method:'POST',signal:controller.signal,onProgress:progress=>reply({progress}),body:JSON.stringify(input)});
+        if(stateRef.current.project.id!==projectId||revision!==stateRef.current.project.revision){reply({error:'工作区已变化，请重新发送。'});return;}
         reply({result});
       }catch(cause){reply(controller.signal.aborted?{paused:true}:{error:errorMessage(cause)});}
       finally{port.close();}
     };
     window.addEventListener('message',listener);
     return()=>{lookup.abort();window.removeEventListener('message',listener)};
-  },[projectId,ready,dialog,documentEdit,busy,codebookRunning,notify,locateReportEvidence,codingTask.loaded,codingTask.run?.id,codingTask.run?.protocol.assistant]);
+  },[projectId,ready,dialog,documentEdit,busy,codebookRunning,notify,locateReportEvidence,codingTask.loaded,codingTask.run,workspaceGeneration]);
   const affectedResearchRuns=dialog?.type==='delete-document'
     ? state.memos.filter(memo=>researchUsesDocument(memo,dialog.doc.id)).length : 0;
   const workbench=<div className={dshWorkbench?"app-shell dsh-workbench":"app-shell"}><input hidden type="file" ref={fileInput} multiple accept=".txt,.md,.markdown,.csv,.json,.docx,.pdf" aria-label="导入研究文件" onChange={e=>importFiles([...e.target.files])}/><input hidden type="file" ref={projectInput} accept=".cytis,.json" aria-label="打开工作台项目" onChange={e=>openFile(e.target.files[0])}/>

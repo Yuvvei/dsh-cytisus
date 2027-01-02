@@ -1,3 +1,8 @@
+import {sample,taskReader,searchTask} from './chat-evidence.mjs';
+import {parseQuery,resolveScope} from './chat-query.mjs';
+import {chatIntent,reportContext,taskEvidence,selectionScenes,taskContext,codeComparison,codingSamples} from './chat-context.mjs';
+import {answerWithEvidence} from './chat-reply.mjs';
+import {createFollowUps,previousSpans,refersBack} from './chat-follow-up.mjs';
 import {z} from 'zod';
 import {PROJECT_REQUIRED} from './runner.mjs';
 import {readResearchCorpus} from '../research-corpus.mjs';
@@ -9,7 +14,9 @@ const input=z.strictObject({
   researchRunId:z.uuid().optional(),
   activeResearchRunId:z.uuid().optional(),
   assistant:z.enum(['qualitative','literature']).optional(),
-  history:z.array(z.strictObject({role:z.enum(['user','assistant']),text:z.string().max(240)})).max(6).optional(),
+  threadId:z.string().min(1).max(128).optional(),
+  followUp:z.uuid().optional(),
+  history:z.array(z.strictObject({role:z.enum(['user','assistant']),text:z.string().max(240)})).max(10).optional(),
 });
 const refused='当前研究助手只能处理 Cytisus 工作区内的研究任务，无法执行此操作。';
 const guide='我可以查码本、进度和证据，也可以给出建议和操作步骤。请在工作台发起编码、修改或保存。';
@@ -21,32 +28,12 @@ const asksSourceValue=/哪(?:一)?份.{0,12}(?:资料|材料|文献|访谈).{0,3
 
 const selectedPassage=/(?:这|该|刚才)(?:一句|句话|一段|段话|段|个片段)|选区|选中[的这]+/u;
 const removalComparison=/(?:删去|删掉|去掉|移除|放弃|排除).{0,12}(?:访谈|资料|文献)|(?:哪(?:一)?篇|哪(?:一)?份).{0,12}(?:删|移除)/u;
-const broadReading=/(?:哪(?:一)?篇|每份|各份|所有|全部|全量|整体|跨资料|有哪几份)/u;
+const broadReading=/(?:跨(?:资料|访谈|案例|文献)|(?:每份|各份|有哪几份|哪一?篇|全部|所有|全量)(?:已?纳入)?的?(?:访谈|资料|材料|文献|原文|样本))/u;
+const readAction=/通读|综(?:合|述)|对比|比较|分析|解读|评价|判断|反例|提炼|归纳|总结|概括|证据|原文依据|核对|推翻|支持|解释|指出/u;
+const taskQuestion=/(?:根据|依据|基于|结合|对照|从)(?:本次|我们|当前|这些|已有|现有|本任务|本研究)?的?(?:研究|访谈)?(?:材料|资料|原文|访谈|文献)(?:中|来|看|出发|判断|分析|解释|[，,。！？]|$)|(?:材料|资料|原文|访谈)(?:能够|能|直接|可以|本身|是否|中){0,3}(?:支持|证明|反驳|推翻|印证|提供.{0,4}证据)/u;
 const codebookFields=/(?:子码|子编码|下级编码|定义|纳入标准|排除标准)/u;
 const codebookComparison=/(?:码本|编码|标签|子码|提取项|提取框架).*(?:重复|重叠|合并|取消|保留|覆盖|使用|比较)|(?:重复|重叠|合并|取消|保留|覆盖|使用|比较).*(?:码本|编码|标签|子码|提取项|提取框架)/u;
 const operationRequest=/(?:帮我|请|直接|替我|给我|能否|可以|怎么|如何).{0,24}(?:改|删|合并|移动|调整|重命名|保存|提交|批准|采纳|撤销|暂停|恢复|导出|导入|切换|移除|去掉|换.{0,8}(?:名|颜色))|^(?:修改|调整|删除|合并|移动|重命名|保存|提交|批准|采纳|撤销|暂停|恢复|导出|导入|切换|移除|去掉)/u;
-const quotedSearch=/[「『“"]([^」』”"]{1,200})[」』”"]/gu;
-
-function evidence(doc,start,end,id){
-  return {id,documentId:doc.id,sha256:doc.sha256,name:doc.name,start,end,text:doc.text.slice(start,end)};
-}
-
-function cite(item,quote=item.text,offset=0){
-  return {documentId:item.documentId,sha256:item.sha256,name:item.name,quote,
-    start:item.start+offset,end:item.start+offset+quote.length};
-}
-
-function citationsFrom(answer,sources,selection){
-  return (answer.citations??[]).slice(0,12).flatMap(({id,quote})=>{
-    const item=sources.find(source=>source.id===id);
-    if(!item)return [];
-    if(item===selection&&quote===undefined)return [cite(item)];
-    if(!quote)return [];
-    const offset=item.text.indexOf(quote);
-    if(offset<0||item.text.indexOf(quote,offset+1)!==-1)return [];
-    return [cite(item,quote,offset)];
-  });
-}
 
 function operationFor(text) {
   const command=text.replace(/[\s。！？.!?]+$/u,'').replace(/^(?:请|麻烦|能否|可以)+\s*/u,'').replace(/^帮我\s*/u,'');
@@ -61,7 +48,7 @@ function operationFor(text) {
   if (/^(?:编码|(?:开始|继续|恢复|启动|进行|做|跑)?(?:一下)?(?:全量|全文|全部|自动|具体)?编码|拟定编码主题|拟定文献提取框架|开始分析|开始研究)$/u.test(command)||
       /^(?:开始|进行|完成|跑通|启动)(?:一下)?(?:本任务的|这个任务的)?(?:全量|全部|全文)编码(?:流程|全流程)?(?:[，,。]|$)/u.test(command)||
       /^(?:把|对)(?:这些|这批|这份|所有|全部|已选|当前|本次|我选的).{0,35}(?:编码|进行内容分析)$/u.test(command)) return 'coding';
-  if (/^继续(?:刚才的编码)?$/u.test(command)) return 'continue';
+  if (/^继续刚才的编码$/u.test(command)) return 'continue';
   return null;
 }
 
@@ -81,17 +68,29 @@ function describeProgress(task) {
 }
 
 export function createResearchAssistantChat({domain,research,readCodebookStatus,readCodingStatus,model,requireResearchAvailable,readExports=async()=>[]}) {
+  const followUps=createFollowUps();
   return async (raw,onProgress,signal)=>{
     signal?.throwIfAborted();
     const parsed=input.safeParse(raw);
-    if (!parsed.success) throw Object.assign(new Error('请把消息控制在 4,000 字以内。'),{code:'INVALID_RESEARCH_ASSISTANT_INPUT',status:400});
+    if (!parsed.success) throw Object.assign(new Error('请核对请求，单条消息不超过 4,000 字，历史最多 10 条。'),{code:'INVALID_RESEARCH_ASSISTANT_INPUT',status:400});
     const {researchRunId,history}=parsed.data;
     const passage=parseCodingQuestion(parsed.data.message);
     const message=passage?.question??parsed.data.message;
 
-    const operation=passage?null:fullWorkflow.test(message)?'coding':asksExportLocation.test(message)?'export-location':operationFor(message);
+    const query=parseQuery(message);
+    const {names,instruction}=query;
+    const {draftOnly,search,lookupOnly,reviewReport,mode,together}=chatIntent(instruction,passage);
+    const operation=passage||draftOnly?null:
+      fullWorkflow.test(message)?'coding':
+      asksExportLocation.test(instruction)?'export-location':operationFor(message);
     const stale=()=>Object.assign(new Error('工作区、任务或原文已变化，请重新发送。'),{code:'REVISION_CONFLICT',status:409});
+    const assertCurrent=()=>{
+      signal?.throwIfAborted();
+      const current=domain.getProject?.()??domain.getState().project;
+      if(current.id!==projectId||current.revision!==revision)throw stale();
+    };
     const state=domain.getState();
+    const {id:projectId,revision}=state.project;
     if(parsed.data.projectId&&parsed.data.projectId!==state.project.id)throw stale();
     const runId=parsed.data.activeResearchRunId??researchRunId;
     if(!runId)throw Object.assign(new Error(PROJECT_REQUIRED),{code:'RESEARCH_PROJECT_REQUIRED',status:409});
@@ -102,7 +101,7 @@ export function createResearchAssistantChat({domain,research,readCodebookStatus,
     onProgress?.({label:'正在核对当前研究任务'});
     const assistant=run.protocol.assistant??'qualitative';
     const reply=(message,extra)=>({message,runId:run.id,...extra});
-    if(outsideWorkspace.test(message))return reply(refused);
+    if(outsideWorkspace.test(instruction))return reply(refused);
     if(!passage&&greeting.test(message)){
       const name=assistant==='literature'?'文献综述助手':'定性访谈与田野调查助手';
       return reply(/^(谢谢|辛苦了)/u.test(message)?'不客气。你可以继续问我怎么处理资料，也可以让我查看编码进度。':
@@ -115,16 +114,49 @@ export function createResearchAssistantChat({domain,research,readCodebookStatus,
       return reply(`「${run.title}」最近的导出记录：\n`+records.map(item=>`${item.label}（版本 ${item.revision}）\n${item.path}`).join('\n\n'));
     }
     if (!operation) {
-      if (!model?.explainWorkflow) return reply(guide);
+      if(!history?.length&&!parsed.data.followUp&&/^继续[。！!]?$/u.test(message))return reply('你希望继续讨论哪个问题？如果要继续编码，请在「待确认」中操作。');
       const selectedIds=run.protocol.sourceIds;
       const documents=new Map((state.documents??[]).map(doc=>[doc.id,doc]));
+      const guideOperation=!passage&&!draftOnly&&operationRequest.test(instruction)&&!removalComparison.test(message);
+      const wholeTask=(broadReading.test(instruction)||query.taskScope)&&readAction.test(instruction);
+      const compareAll=!passage&&!draftOnly&&!guideOperation&&(asksSourceValue.test(instruction)||removalComparison.test(instruction)||wholeTask);
+      const needsEvidence=!passage&&!guideOperation&&!draftOnly&&taskQuestion.test(instruction);
+      const pastedDraft=draftOnly&&!query.targets.length;
+      let scopeRequest=resolveScope(passage||guideOperation||pastedDraft?null:query,documents,selectedIds,reviewReport);
+      if(scopeRequest.error)return reply(scopeRequest.error);
+      const follow=followUps(parsed.data,state.project,run,documents);
+      let prior;
+      if(parsed.data.followUp&&!scopeRequest.named&&!passage&&!guideOperation&&!compareAll&&!reviewReport&&
+          (!search||!names.length)&&!selectedPassage.test(instruction)&&refersBack.test(instruction)){
+        const previous=follow.previous();
+        if(!previous)return reply('上次的资料范围已失效或发生变化，请重新指定要核对的内容。');
+        scopeRequest=previous.scope;
+        prior=previous.target;
+      }
+      const read=taskReader(domain,documents,scopeRequest.ids,assistant);
+      let terms=prior?.terms??(search?names:[]);
+      const searchMode=prior?.mode??mode;
+      const searchTarget=()=>({type:'search',terms,mode:searchMode});
+      if(search&&together&&terms.length<2&&!guideOperation)return reply('请用引号分别标出要同时查找的原词，例如「座位」和「后来」。');
+      if(lookupOnly&&terms.length&&!guideOperation&&!selectedPassage.test(instruction)){
+        const {error,hits,coverage,summary}=searchTask(scopeRequest,read,terms,false,mode);
+        if(error)return reply(error,{coverage});
+        return reply(summary+'原词命中共 '+hits.length+' 处。点击任一位置查看上下文。',{
+          coverage,citations:hits,followUp:follow.remember(scopeRequest,searchTarget(),hits),
+        });
+      }
+      if(!model?.explainWorkflow)return reply(guide);
       const layer=run.isolatedCodebook?domain.getResearchLayer?.(run.id):null;
       const guidance=new Map(layer?.codebookReview?.items?.map(item=>[item.codeId,item])??[]);
-      const names=[...message.matchAll(quotedSearch)].map(match=>match[1].trim());
       const codes=layer?.codes??[];
       const namedCodes=names.length?codes.filter(code=>names.includes(code.name)):codes.filter(code=>message.includes(code.name));
-      const guideOperation=!passage&&operationRequest.test(message)&&!removalComparison.test(message);
-      if(!passage&&!guideOperation&&!selectedPassage.test(message)&&codebookFields.test(message)&&
+      const explain=async input=>{
+        assertCurrent();
+        const answer=await model.explainWorkflow(input,{assistant,signal});
+        assertCurrent();
+        return answer;
+      };
+      if(!passage&&!draftOnly&&!guideOperation&&!search&&!selectedPassage.test(instruction)&&codebookFields.test(instruction)&&
           (namedCodes.length||/码本|编码|提取项|提取框架/u.test(message))){
         if(namedCodes.length!==1){
           return reply(namedCodes.length?'匹配到多个编码。请在「资料与码本」核对父级，再指定要查的编码。':
@@ -140,142 +172,85 @@ export function createResearchAssistantChat({domain,research,readCodebookStatus,
         if(/子码|子编码|下级编码/u.test(message))sections.push(['直接下级编码',children.map(child=>child.name).join('、')||'无']);
         return reply('「'+code.name+'」\n'+sections.map(([label,value])=>label+' · '+(value||'尚未填写')).join('\n'));
       }
-      const compareCodes=!passage&&codebookComparison.test(message);
-      const context={
-        title:run.title,phase:run.stage,method:run.protocol.method,question:run.protocol.question,topic:run.protocol.topic,
-        analysisUnit:run.protocol.analysisUnit,approach:run.protocol.approach,studyMode:run.protocol.studyMode,batchCount:run.sourceBatches?.length??1,
-        sources:selectedIds.map(id=>({name:documents.get(id)?.name??'已移除资料',available:documents.has(id)})),
-        codebookApproved:run.codebookApproved,hasBatch:Boolean(run.autoCodingTaskId),
-        ...(layer?{codeNames:layer.codes.slice(0,40).map(item=>item.name),codeCount:layer.codes.length,
-          acceptedCodings:layer.codings.length,pendingSuggestions:layer.suggestions.filter(item=>item.status==='pending').length}:{}),
-        reportFindings:run.report?.findings.slice(0,12).map(item=>item.title),
-      };
+      const compareCodes=!prior&&!passage&&!draftOnly&&!reviewReport&&!search&&codebookComparison.test(message);
+      const context=taskContext(run,layer,scopeRequest.ids,documents,guideOperation);
       const selection=passage??state.selection;
-      const compareAll=!passage&&(asksSourceValue.test(message)||removalComparison.test(message)||broadReading.test(message));
-      let term=!passage&&!compareAll&&/(?:查|找|提到|出现|哪里|哪儿|谁说)/u.test(message)?names[0]:null;
-      const localSelection=!guideOperation&&(Boolean(passage)||!compareAll&&selectedPassage.test(message)&&selection?.end>selection?.start);
-      const scopedDocument=localSelection&&selectedIds.includes(selection.documentId)?domain.getDocument(selection.documentId):null;
+      if(draftOnly&&selectedPassage.test(instruction)&&!names.length&&!history?.length&&
+        !(selection?.end>selection?.start)&&!/[：:「“]/u.test(message)){
+        return reply('请先贴出原稿或选中要改写的片段。');
+      }
+      const localSelection=!guideOperation&&(Boolean(passage)||!compareAll&&selectedPassage.test(instruction)&&selection?.end>selection?.start);
+      const scopedDocument=localSelection?read(selection.documentId):null;
       if(localSelection&&!scopedDocument)return reply('选中的片段不在当前任务的纳入资料里。');
-      if(passage&&(!Number.isSafeInteger(selection.start)||!Number.isSafeInteger(selection.end)||
-          selection.end<=selection.start||selection.end>scopedDocument.text.length||
-          scopedDocument.text.slice(selection.start,selection.end).trimEnd()!==passage.quote)){
-        return reply('选段与资料里的原文位置不一致，请重新选中片段并点击「询问助手」。');
+      if(localSelection&&(!Number.isSafeInteger(selection.start)||!Number.isSafeInteger(selection.end)||
+          selection.start<0||selection.end<=selection.start||selection.end>scopedDocument.text.length||
+          !scopedDocument.text.slice(selection.start,selection.end).isWellFormed()||
+          (passage&&scopedDocument.text.slice(selection.start,selection.end).trimEnd()!==passage.quote))){
+        return reply('选段与资料里的原文位置不一致或超出正文，请重新选中片段并点击「询问助手」。');
       }
       if(scopedDocument&&selection.end-selection.start>8000)return reply('请缩小选区到你想核对的几个段落，再问我如何编码。');
-      const selectionEvidence=scopedDocument?evidence(scopedDocument,selection.start,selection.end,'S1'):null;
-      const nearbyScenes=scopedDocument?(state.scenes??[]).filter(({anchor})=>anchor?.documentId===scopedDocument.id&&
-        anchor.sha256===scopedDocument.sha256&&anchor.start<selection.end&&anchor.end>selection.start).slice(0,8)
-        .map(({label,title,description,notes})=>({label,title,description,notes:(notes??[]).slice(0,3).map(item=>item.text??item.memoText)})):null;
-      const payload={message,history,currentTask:context,taskSelection:'selected',
-        workspace:{name:state.project.name,sourceCount:documents.size}};
+      const selectionEvidence=scopedDocument?sample(scopedDocument,selection.start,selection.end,'S1'):null;
+      const payload={message,history,draftOnly,currentTask:context,taskSelection:'selected',
+        workspace:{name:state.project.name,sourceCount:selectedIds.length}};
       if(scopedDocument){
         Object.assign(payload,{selection:selectionEvidence,
           surroundingText:scopedDocument.text.slice(Math.max(0,selection.start-700),selection.end+700),
-          nearbyScenes,codes:layer?.codes.slice(0,200).map(({id,name,parentId,description})=>{
+          nearbyScenes:selectionScenes(state,layer,selection,read),codes:layer?.codes.slice(0,200).map(({id,name,parentId,description})=>{
             const rules=guidance.get(id);
             return {id,name,parentId,definition:rules?.definition||description,inclusion:rules?.inclusion,exclusion:rules?.exclusion};
           })??[]});
       }
       if(compareCodes){
-        const counts=new Map();
-        for(const coding of layer?.codings??[]){
-          const entry=counts.get(coding.codeId)??{references:0,documents:new Set()};
-          entry.references++;
-          entry.documents.add(coding.documentId);
-          counts.set(coding.codeId,entry);
-        }
-        const compared=namedCodes.length>1?namedCodes:[...namedCodes,...codes.filter(code=>!namedCodes.includes(code))];
-        payload.codebook=compared.slice(0,40).map(({id,name,parentId,description})=>{
-          const rules=guidance.get(id), usage=counts.get(id);
-          return {id,name,parentId,definition:(rules?.definition||description||'').slice(0,140),
-            inclusion:rules?.inclusion?.slice(0,100),exclusion:rules?.exclusion?.slice(0,100),
-            references:usage?.references??0,documents:usage?.documents.size??0};
-        });
+        payload.codebook=codeComparison(layer,namedCodes,guidance,scopeRequest.ids);
       }
+      let corpus;
       if(compareCodes||guideOperation){
-        const answer=await model.explainWorkflow({...payload,guideOperation},{assistant,signal});
+        const answer=await explain({...payload,guideOperation});
         if(!compareCodes||guideOperation||!answer?.evidenceCodeIds?.length)return reply(answer.message??answer);
-        const allowedCodes=new Set(payload.codebook.map(code=>code.id));
-        const requested=[...new Set(answer.evidenceCodeIds)].filter(id=>allowedCodes.has(id)).slice(0,4);
-        const sourceIds=new Set(selectedIds);
-        const samples=[];
-        const opened=new Map();
-        for(const codeId of requested){
-          for(const coding of (layer?.codings??[]).filter(item=>item.codeId===codeId&&sourceIds.has(item.documentId)).slice(0,2)){
-            if(!opened.has(coding.documentId))opened.set(coding.documentId,domain.getDocument(coding.documentId));
-            const doc=opened.get(coding.documentId);
-            if(doc.text.slice(coding.start,coding.end)===coding.text){
-              samples.push({...evidence(doc,coding.start,coding.end,'C'+(samples.length+1)),codeId});
-            }
-          }
-        }
-        if(!samples.length)return reply(answer.message??answer);
-        const supported=await model.explainWorkflow({...payload,materials:{scope:'相关代码的已确认引文',sources:samples}},{assistant,signal});
-        const current=domain.getState();
-        if(current.project.id!==state.project.id||current.project.revision!==state.project.revision)throw stale();
-        const citations=citationsFrom(supported,samples);
-        if(citations.length&&(supported.citations??[]).length===citations.length){
-          return reply(supported.message,{citations,coverage:'相关代码的已确认引文'});
-        }
-        return reply(answer.message??answer);
+        const samples=codingSamples(payload.codebook,answer.evidenceCodeIds,layer,read);
+        if(!samples.length)return reply('未找到可核实的正式编码引文，请核对码本和资料版本。');
+        corpus={samples,scope:'相关代码的已确认引文'};
       }
-      if(!asksSourceValue.test(message)&&!removalComparison.test(message)&&!scopedDocument&&!term){
+      const respond=(text,extra)=>reply(draftOnly?'草稿（仅供参考）\n'+text:text,extra);
+      const explicitReading=scopeRequest.named&&readAction.test(instruction)&&!draftOnly;
+      if(!corpus&&!reviewReport&&!prior&&!compareAll&&!needsEvidence&&!explicitReading&&!scopedDocument&&!terms.length){
         onProgress?.({label:'正在准备回答'});
-        const answer=await model.explainWorkflow(payload,{assistant,signal});
-        if(!answer?.needsMaterials)return reply(answer.message??answer);
-        if(!compareAll&&answer.materialQuery&&message.includes(answer.materialQuery))term=answer.materialQuery;
-        if(!term&&!compareAll&&![...documents.values()].some(doc=>selectedIds.includes(doc.id)&&message.includes(doc.name))){
+        const answer=await explain(payload);
+        if(!answer?.needsMaterials)return respond(answer.message??answer);
+        if(answer.materialQuery&&message.includes(answer.materialQuery))terms=[answer.materialQuery];
+        if(!terms.length&&!scopeRequest.named){
           return reply('如果要依据原文判断，请点名要看的资料、选中一段原文，或说明要比较当前任务的全部纳入资料。');
         }
       }
-      const namedSources=compareAll?[]:selectedIds.filter(id=>documents.has(id)&&message.includes(documents.get(id).name));
-      const sourceIds=selectionEvidence?[selectionEvidence.documentId]:namedSources.length?namedSources:selectedIds;
-      const sources=sourceIds.filter(id=>documents.has(id)).map(id=>domain.getDocument(id));
-      if(!sources.length)return reply('这个研究任务没有可读的纳入资料。请在「资料与码本」导入文件，再到研究工具包选入资料。');
-      let corpus;
-      let scope='全部纳入资料';
       if(selectionEvidence){
-        corpus={samples:[selectionEvidence],materialNotes:[]};
-        scope='所选片段及前后文';
-      }else if(term){
-        const matches=[];
-        for(const doc of sources){
-          const start=doc.text.indexOf(term);
-          if(start!==-1)matches.push(evidence(doc,Math.max(0,start-240),Math.min(doc.text.length,start+term.length+320),'S'+(matches.length+1)));
-        }
-        if(!matches.length)return reply('在本任务的 '+sources.length+' 份纳入资料中没有找到原词「'+term+'」。可以换一个关键词，或让我按含义查找。');
-        corpus={samples:matches.slice(0,12),materialNotes:[]};
-        scope='原词命中，共 '+matches.length+' 份资料，展示前 '+corpus.samples.length+' 份';
-      }else{
-        if(namedSources.length)scope='点名资料 · '+sources.map(doc=>doc.name).join('、');
-        corpus=await readResearchCorpus(sources,input=>model.inspectMaterial({question:context.question,userQuestion:message,...input},{assistant,signal}),onProgress,signal);
+        corpus={samples:[selectionEvidence],scope:'所选片段及前后文'};
+      }else if(reviewReport||prior?.type==='report'){
+        corpus=reportContext(run,read,prior??{query});
+      }else if(prior?.type==='spans'){
+        corpus=previousSpans(prior.spans,read);
+      }else if(terms.length){
+        const result=searchTask(scopeRequest,read,terms,true,searchMode);
+        if(result.error)return reply(result.error,{coverage:result.coverage});
+        const scope=result.coverage+' · 分析 '+result.samples.length+'/'+result.total+' 段上下文';
+        corpus={samples:result.samples,hits:result.hits,scope,target:searchTarget()};
+      }else if(!corpus&&needsEvidence&&!compareAll&&!scopeRequest.named){
+        corpus=taskEvidence(run,layer,read);
       }
-      onProgress?.({label:scope==='全部纳入资料'?(corpus.materialNotes.length?'资料已通读，正在综合证据':'正在通读所选原文并综合证据'):'正在综合证据'});
-      const materialPayload={...payload,materials:{
-        scope,sources:corpus.samples.map(({id,name,start,end,text})=>({id,name,start,end,text})),notes:corpus.materialNotes.map(note=>({...note,name:corpus.samples.find(item=>note.sampleIds.includes(item.id))?.name})),
-      }};
-      const evaluateAnswer=async input=>{
-        const result=await model.explainWorkflow(input,{assistant,signal});
-        const current=domain.getState();
-        if(current.project.id!==state.project.id||current.project.revision!==state.project.revision)throw stale();
-        const citations=citationsFrom(result,corpus.samples,selectionEvidence);
-        const valid=citations.length===(result.citations??[]).length&&(citations.length>0||!corpus.samples.length);
-        return {result,citations,valid};
-      };
-      let answer=await evaluateAnswer(materialPayload);
-      if(selectionEvidence&&!answer.valid){
-        onProgress?.({label:'正在重新核对选段引文'});
-        answer=await evaluateAnswer({...materialPayload,selectionCitationRepair:true});
+      if(!corpus){
+        const sources=scopeRequest.ids.map(read);
+        if(!sources.length||sources.some(doc=>!doc?.text.trim()))return reply('任务中有资料缺失或没有可读正文，请核对纳入范围。');
+        corpus=await readResearchCorpus(sources,input=>{
+          assertCurrent();
+          return model.inspectMaterial({question:context.question,userQuestion:message,...input},{assistant,signal});
+        },onProgress,signal);
+        corpus.scope=scopeRequest.named?'点名资料 · '+sources.map(doc=>doc.name).join('、'):'全部纳入资料 · '+sources.length+' 份';
       }
-      const {result,citations,valid}=answer;
-      if(!valid){
-        if(selectionEvidence)return reply('已找到你选中的原文，但助手重试后仍未返回可核对的引文。这次没有生成编码建议。点击下方引文可回到原文。',
-          {citations:[cite(selectionEvidence)]});
-        if(term)return reply('在「'+term+'」的原词检索中找到以下位置。',{citations:corpus.samples.map(({text,...item})=>({...item,quote:text}))});
-        return reply('这次没有取得能核对的引文，暂时无法确认判断。你可以点名资料或缩小问题后再问。');
-      }
-      return reply(result.message??result,{citations,coverage:scope});
-
+      if(corpus.error)return reply(corpus.error);
+      if(!corpus.samples.length)return reply('未取得可核对的原文，暂时无法判断。请核对资料或选中相关片段。',{coverage:corpus.scope});
+      const {message:text,answered,...details}=await answerWithEvidence(payload,corpus,explain,onProgress);
+      assertCurrent();
+      details.followUp=follow.remember(scopeRequest,corpus.target,details.citations);
+      return answered?respond(text,details):reply(text,details);
     }
     const task=run.autoCodingTaskId?await readCodingStatus(run.autoCodingTaskId,run.id):null;
     if(operation==='status'){
