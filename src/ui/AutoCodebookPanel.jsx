@@ -321,7 +321,7 @@ export function AutoCodebookPanel({guided=false,state,run,capabilities={batch:fa
     onGenerationChange?.(true);
     const publishProgress=(progress,active)=>{
       if(guided&&window.parent!==window){
-        window.parent.postMessage({type:'cytisus:codebook-progress',projectId:state.project.id,
+        window.parent.postMessage({type:'cytisus:codebook-progress',projectId:state.project.id,runId:run.id,
           role:run.protocol.assistant,progress,active},'*');
       }
     };

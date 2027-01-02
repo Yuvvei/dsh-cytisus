@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" lang="zh-CN" width="1000" height="1494" viewBox="0 0 1000 1494" role="img" aria-labelledby="title desc">
+<title id="title">文献综述助手工作流</title>
+<desc id="desc">选择任务提问，按需在本地查询、分析原文或提供指导。对引文核验失败的回答修正一次，仍有问题只展示可核实的内容。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse"><path d="M4 1L9 5 4 9" fill="none" stroke="#898e93" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.25"/></marker></defs>
+<rect width="1000" height="1494" fill="#fff"/>
+<g fill="none" stroke="#898e93" stroke-width="1.22" stroke-linejoin="round" stroke-linecap="round">
+<path d="M500 93 V118 M160 167 V128 Q160 118 170 118 H830 Q840 118 840 128 V167"/>
+<path d="M160 167 V196" marker-end="url(#arrow)"/>
+<path d="M500 118 V196" marker-end="url(#arrow)"/>
+<path d="M840 167 V196" marker-end="url(#arrow)"/>
+<path d="M500 280 V311" marker-end="url(#arrow)"/>
+<path d="M621 358 H703" marker-end="url(#arrow)"/>
+<path d="M500 395 V469" marker-end="url(#arrow)"/>
+<path d="M500 553 V585" marker-end="url(#arrow)"/>
+<path d="M500 669 V701" marker-end="url(#arrow)"/>
+<path d="M500 785 V817" marker-end="url(#arrow)"/>
+<path d="M500 901 V933" marker-end="url(#arrow)"/>
+<path d="M382 980 H187 Q177 980 177 990 V1189" marker-end="url(#arrow)"/>
+<path d="M618 980 H707" marker-end="url(#arrow)"/>
+<path d="M840 1017 V1061" marker-end="url(#arrow)"/>
+<path d="M753 1108 H262 Q252 1108 252 1118 V1189" marker-end="url(#arrow)"/>
+<path d="M840 1145 V1160 Q840 1170 830 1170 H697 Q687 1170 687 1180 V1189" marker-end="url(#arrow)"/>
+<path d="M636 1273 V1287 Q636 1297 626 1297 H335 Q325 1297 325 1307 V1389" marker-end="url(#arrow)"/>
+<path d="M738 1273 V1389" marker-end="url(#arrow)"/>
+</g>
+<g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif" font-weight="600" text-anchor="middle" fill="#0054ad">
+<g transform="translate(500 56)"><rect x="-152" y="-37" width="304" height="74" rx="20" fill="#e4f3ff" stroke="#d6dde4" stroke-width="1.25"/><text y="7" font-size="19">在文献综述任务中提问</text></g>
+<g transform="translate(160 243)"><rect x="-116" y="-37" width="232" height="74" rx="20" fill="#e4f3ff" stroke="#d6dde4" stroke-width="1.25"/><text y="7" font-size="19">本地显示查询结果</text></g>
+<g transform="translate(500 243)"><rect x="-153" y="-37" width="306" height="74" rx="20" fill="#e4f3ff" stroke="#d6dde4" stroke-width="1.25"/><text y="7" font-size="19">按需读取纳入文献的正文</text></g>
+<g transform="translate(840 243)"><rect x="-116" y="-37" width="232" height="74" rx="20" fill="#e4f3ff" stroke="#d6dde4" stroke-width="1.25"/><text y="7" font-size="19">提供指导或草稿</text></g>
+<g transform="translate(500 358)"><rect x="-121" y="-37" width="242" height="74" rx="20" fill="#f5faff" stroke="#bfd7ef" stroke-width="1.25" stroke-dasharray="2.7 3"/><text y="7" font-size="19">有可核对的原文吗？</text></g>
+<g transform="translate(840 358)"><rect x="-127" y="-37" width="254" height="74" rx="20" fill="#e4f3ff" stroke="#d6dde4" stroke-width="1.25"/><text y="7" font-size="19">提示核对资料范围</text></g>
+<g transform="translate(500 516)"><rect x="-175" y="-37" width="350" height="74" rx="20" fill="#e4f3ff" stroke="#d6dde4" stroke-width="1.25"/><text y="7" font-size="19">对照样本、研究设计与测量方法</text></g>
+<g transform="translate(500 632)"><rect x="-152" y="-37" width="304" height="74" rx="20" fill="#e4f3ff" stroke="#d6dde4" stroke-width="1.25"/><text y="7" font-size="19">区分研究结果与作者推断</text></g>
+<g transform="translate(500 748)"><rect x="-177" y="-37" width="354" height="74" rx="20" fill="#e4f3ff" stroke="#d6dde4" stroke-width="1.25"/><text y="7" font-size="19">综合文献异同，指出证据缺口</text></g>
+<g transform="translate(500 864)"><rect x="-151" y="-37" width="302" height="74" rx="20" fill="#e4f3ff" stroke="#d6dde4" stroke-width="1.25"/><text y="7" font-size="19">生成回答并逐条核验引文</text></g>
+<g transform="translate(500 980)"><rect x="-118" y="-37" width="236" height="74" rx="20" fill="#f5faff" stroke="#bfd7ef" stroke-width="1.25" stroke-dasharray="2.7 3"/><text y="7" font-size="19">引文全部通过核验？</text></g>
+<g transform="translate(840 980)"><rect x="-123" y="-37" width="246" height="74" rx="20" fill="#e4f3ff" stroke="#d6dde4" stroke-width="1.25"/><text y="7" font-size="19">修正一次并重新核验</text></g>
+<g transform="translate(840 1108)"><rect x="-87" y="-37" width="174" height="74" rx="20" fill="#f5faff" stroke="#bfd7ef" stroke-width="1.25" stroke-dasharray="2.7 3"/><text y="7" font-size="19">复核通过？</text></g>
+<g transform="translate(214 1236)"><rect x="-150" y="-37" width="300" height="74" rx="20" fill="#e4f3ff" stroke="#d6dde4" stroke-width="1.25"/><text y="7" font-size="19">展示回答和原文位置</text></g>
+<g transform="translate(687 1236)"><rect x="-159" y="-37" width="318" height="74" rx="20" fill="#f5faff" stroke="#bfd7ef" stroke-width="1.25" stroke-dasharray="2.7 3"/><text y="7" font-size="19">还有可单独核实的判断吗？</text></g>
+<g transform="translate(325 1436)"><rect x="-157" y="-37" width="314" height="74" rx="20" fill="#e4f3ff" stroke="#d6dde4" stroke-width="1.25"/><text y="7" font-size="19">展示可核实部分并说明缺口</text></g>
+<g transform="translate(738 1436)"><rect x="-152" y="-37" width="304" height="74" rx="20" fill="#e4f3ff" stroke="#d6dde4" stroke-width="1.25"/><text y="7" font-size="19">展示原文并说明失败原因</text></g>
+<g transform="translate(160 157)"><rect x="-71" y="-18" width="142" height="36" rx="18" fill="#f5faff" stroke="#bfd7ef" stroke-width="1.25"/><text y="6" font-size="17">查进度或原词</text></g>
+<g transform="translate(500 157)"><rect x="-71" y="-18" width="142" height="36" rx="18" fill="#f5faff" stroke="#bfd7ef" stroke-width="1.25"/><text y="6" font-size="17">依据材料分析</text></g>
+<g transform="translate(840 157)"><rect x="-71" y="-18" width="142" height="36" rx="18" fill="#f5faff" stroke="#bfd7ef" stroke-width="1.25"/><text y="6" font-size="17">咨询或拟稿</text></g>
+<g transform="translate(662 358)"><rect x="-24" y="-18" width="48" height="36" rx="18" fill="#f5faff" stroke="#bfd7ef" stroke-width="1.25"/><text y="6" font-size="17">否</text></g>
+<g transform="translate(500 437)"><rect x="-24" y="-18" width="48" height="36" rx="18" fill="#f5faff" stroke="#bfd7ef" stroke-width="1.25"/><text y="6" font-size="17">是</text></g>
+<g transform="translate(177 1083)"><rect x="-24" y="-18" width="48" height="36" rx="18" fill="#f5faff" stroke="#bfd7ef" stroke-width="1.25"/><text y="6" font-size="17">是</text></g>
+<g transform="translate(662 980)"><rect x="-24" y="-18" width="48" height="36" rx="18" fill="#f5faff" stroke="#bfd7ef" stroke-width="1.25"/><text y="6" font-size="17">否</text></g>
+<g transform="translate(500 1108)"><rect x="-24" y="-18" width="48" height="36" rx="18" fill="#f5faff" stroke="#bfd7ef" stroke-width="1.25"/><text y="6" font-size="17">是</text></g>
+<g transform="translate(760 1170)"><rect x="-24" y="-18" width="48" height="36" rx="18" fill="#f5faff" stroke="#bfd7ef" stroke-width="1.25"/><text y="6" font-size="17">否</text></g>
+<g transform="translate(325 1345)"><rect x="-24" y="-18" width="48" height="36" rx="18" fill="#f5faff" stroke="#bfd7ef" stroke-width="1.25"/><text y="6" font-size="17">是</text></g>
+<g transform="translate(738 1345)"><rect x="-24" y="-18" width="48" height="36" rx="18" fill="#f5faff" stroke="#bfd7ef" stroke-width="1.25"/><text y="6" font-size="17">否</text></g>
+</g>
+</svg>

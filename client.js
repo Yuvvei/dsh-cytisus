@@ -42,6 +42,11 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
 .cytisus-shell[data-research-assistants] [data-composer-overlay]{display:none}
 .cytisus-expert-response button{border:0;background:transparent;cursor:pointer;font:inherit}
 .cytisus-expert-response button{color:var(--dsw-alias-brand-primary,#315ce8);text-decoration:underline}
+.cytisus-task-context{font-size:12px;color:var(--dsw-alias-label-secondary,#526179);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cytisus-expert-response small{display:block;margin-top:6px;color:var(--dsw-alias-label-secondary,#526179)}
+.cytisus-expert-response button{text-align:left;overflow-wrap:anywhere;max-width:100%;padding:3px 0}
+.cytisus-expert-response .cytisus-prompts{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px}
+.cytisus-prompts button{border:1px solid var(--dsw-alias-border-l2,#dbe2ec);border-radius:9px;padding:4px 8px;font-size:12px;text-decoration:none}
 .cytisus-chat-heading{display:grid;gap:9px;padding:4px 13px 11px;border-bottom:1px solid var(--dsw-alias-border-l2,#e1e6ef)}
 .cytisus-chat-expert{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:12px;background:color-mix(in srgb,currentColor 8%,transparent);font-size:13px}
 .cytisus-chat-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
@@ -274,6 +279,19 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
         h('div',{className:'cytisus-turn-body'},children));
     }
 
+    function EvidenceList({items,locate,label}){
+      const [limit,setLimit]=React.useState(6);
+      if(!items?.length)return null;
+      return h('div',null,
+        h('small',null,label+' · '+items.length+' 处'),
+        h('ul',null,items.slice(0,limit).map((item,index)=>
+          h('li',{key:index},h('button',{type:'button',onClick:()=>locate(item)},
+            (index+1)+'. '+item.name+' · '+(item.preview??item.quote.slice(0,200)),
+            item.translation?h('small',null,'参考译文 · '+item.translation):null)))),
+        items.length>limit?h('button',{type:'button',onClick:()=>setLimit(limit+12)},
+          '查看更多（剩余 '+(items.length-limit)+' 处）'):null);
+    }
+
     function ExpertResponse({research}) {
       const result=research?.result;
       if(!research?.busy&&!result)return null;
@@ -284,9 +302,12 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
         !research.busy&&result.resume?h('button',{type:'button',onClick:result.resume},'继续本次任务'):null,
         research.busy&&progress?.total?h('progress',{value:progress.completed,max:progress.total,'aria-label':'资料阅读进度'}):null,
         !research.busy&&result.coverage?h('small',null,'资料范围 · '+result.coverage):null,
-        !research.busy&&result.citations?.length?h('ul',null,result.citations.map((citation,index)=>
-          h('li',{key:index},h('button',{type:'button',onClick:()=>research.locate(citation)},
-            citation.name+' · '+citation.quote.slice(0,200))))):null));
+        !research.busy?h(EvidenceList,{items:result.citations,locate:research.locate,
+          label:result.citations?.[0]?.preview?'原词位置':'核对引文'}):null,
+        !research.busy?h(EvidenceList,{items:result.hits,locate:research.locate,label:'全部原词位置'}):null,
+        !research.busy&&research.suggest&&!result.resume?h('div',{className:'cytisus-prompts'},
+          (result.citations?.length?['找反例','换种解释','说简单些']:['换种解释','说简单些']).map(label=>h('button',{key:label,type:'button',
+            onClick:()=>research.suggest(label)},label))):null));
     }
 
     const composerButton='[data-composer-card] button[class$="_primary"][aria-busy]';
@@ -301,6 +322,9 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
       const [storageError,setStorageError]=React.useState('');
       const nativeContent=React.useRef(null);
       const [scrollport,setScrollport]=React.useState(null);
+      const [taskInfo,setTaskInfo]=React.useState('');
+      // Keep navigation data out of persisted chats and model history.
+      const evidenceByMessage=React.useRef(new WeakMap());
       const [binding,setBinding]=React.useState(null);
       const current=binding?.runId&&binding.projectId===chats.projectId
         ?chats.items.find(item=>item.id===chats.active&&!item.archived&&item.runId===binding.runId&&item.role===binding.role)
@@ -448,6 +472,7 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
         ...value,items:value.items.map(item=>item.id===id?update(item):item),
       });
       const resetView=()=>{
+        evidenceByMessage.current=new WeakMap();
         setHistory(null);setResult(null);
         setProgress(null);
       };
@@ -481,16 +506,22 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
         setCodebookProgress(current=>current?.active?current:null);
         const {id,runId}=binding;
         const {projectId}=chats;
-        const append=(type,text,linkedRun)=>updateThread(id,projectId,item=>({
-          ...item,title:item.messages.length||type!=='user'?item.title:[...text].slice(0,32).join(''),
-          runId:linkedRun??item.runId,messages:[...item.messages,{type,text,...(type==='assistant'?{role:binding.role}:{})}],
-        }));
+        const append=(type,text,answer)=>{
+          const turn={type,text,...(type==='assistant'?{role:binding.role}:{})};
+          if(answer?.citations?.length)evidenceByMessage.current.set(turn,answer);
+          updateThread(id,projectId,item=>({
+            ...item,title:item.messages.length||type!=='user'?item.title:[...text].slice(0,32).join(''),
+            messages:[...item.messages,turn],
+          }));
+        };
         const channel=new MessageChannel();
-        const recent=binding.messages.slice(-6).map(item=>({role:item.type,text:item.text.slice(0,240).toWellFormed()}));
-        if(!post({type:'cytisus:expert-request',role:binding.role,message,projectId,runId,history:recent},[channel.port2])){
+        const recent=binding.messages.slice(-10).map(item=>({role:item.type,text:item.text.slice(0,240).toWellFormed()}));
+        const followUp=evidenceByMessage.current.get(binding.messages.at(-1))?.followUp;
+        if(!post({type:'cytisus:expert-request',role:binding.role,message,projectId,runId,history:recent,threadId:id,followUp},[channel.port2])){
           channel.port1.close();channel.port2.close();return false;
         }
         const timeout=()=>setTimeout(()=>{
+          if(pending.current?.port!==channel.port1)return;
           channel.port1.postMessage({type:'pause'});channel.port1.close();
           pending.current=null;setPausing(false);setWaiting(false);setResult({message:'研究助手未收到回执，请在工作台确认状态。'});
           append('assistant','研究助手未收到回执，请在工作台确认状态。');
@@ -509,8 +540,11 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
             append('assistant',note);
             return;
           }
+          if(!data.error&&data.result?.runId!==runId){
+            setResult({message:'任务已切换，请重新提问。'});return;
+          }
           setResult(data.error?{message:data.error}:data.result);
-          append('assistant',data.error??data.result.message,data.result?.runId);
+          append('assistant',data.error??data.result.message,data.result);
         };
         if(!retrying)append('user',message);
         pending.current={timer:timeout(),port:channel.port1};
@@ -529,12 +563,13 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
           const data=event.data;
           if(data?.type==='cytisus:expert-workspace'&&typeof data.projectId==='string'){
             const valid=typeof data.runId==='string'&&data.runId&&Object.hasOwn(experts,data.role);
-            const next={projectId:data.projectId,runId:valid?data.runId:null,role:valid?data.role:null,threadId:data.threadId};
-            if(binding&&binding.projectId===next.projectId&&binding.runId===next.runId&&binding.role===next.role)return;
+            setTaskInfo(valid?data.taskInfo??'':'');
+            const next={projectId:data.projectId,runId:valid?data.runId:null,role:valid?data.role:null,threadId:data.threadId,version:data.taskVersion};
+            if(binding&&binding.projectId===next.projectId&&binding.runId===next.runId&&binding.role===next.role&&binding.version===next.version)return;
             clearTimeout(pending.current?.timer);pending.current?.port.postMessage({type:'pause'});
             pending.current?.port.close();pending.current=null;setPausing(false);setWaiting(false);
             setBinding(next);
-            setHistory(null);setResult(null);setCodingProgress(null);setCodebookProgress(null);
+            resetView();setCodingProgress(null);setCodebookProgress(null);
             return;
           }
           if(!canChat)return;
@@ -545,7 +580,7 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
             if(!composer)return;
             composer.setDraft(data.text);
             setHistory(null);
-          }else if(data?.type==='cytisus:codebook-progress'&&data.projectId===chats.projectId&&typeof data.progress?.label==='string'){
+          }else if(data?.type==='cytisus:codebook-progress'&&data.projectId===chats.projectId&&current.runId===data.runId&&typeof data.progress?.label==='string'){
             setCodebookProgress(data);
             return;
           }else if(data?.type==='cytisus:expert-coding-progress'&&data.projectId===chats.projectId&&current?.runId===data.runId){
@@ -589,11 +624,22 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
         setPausing(true);
         pending.current?.port.postMessage({type:'pause'});
       };
-      const scope={role,result,progress,busy:waiting,
-        locate:citation=>post({type:'cytisus:expert-locate',projectId:chats.projectId,citation})};
+      const suggest=label=>{
+        let composer;
+        try{composer=getInput(session?.key);}catch{return;}
+        if(!composer||pending.current)return;
+        const previous=composer.state.getSnapshot()?.draft??'';
+        const text=previous?previous+'\n'+label:label;
+        if(text.length>4000){composer.focus?.();return;}
+        composer.setDraft(text);
+        composer.focus?.();
+      };
+      const scope={role,result,progress,busy:waiting,suggest:result?.runId?suggest:null,
+        locate:citation=>post({type:'cytisus:expert-locate',projectId:chats.projectId,runId:current.runId,role,citation})};
       const heading=h('header',{className:'cytisus-chat-heading'},
         h('div',{className:'cytisus-chat-expert',style:{color:experts[role].color}},
           h(CytisusIcon,{size:25}),h('strong',null,binding?.runId?experts[role].label:'研究助手')),
+        taskInfo?h('div',{className:'cytisus-task-context',title:taskInfo},taskInfo):null,
         h('div',{className:'cytisus-chat-actions'},
           h('button',{type:'button',disabled:waiting||!chats.projectId,onClick:startNew},'+ 新建会话'),
           h('button',{type:'button','aria-expanded':history!==null,onClick:()=>setHistory(history===null?'active':null)},'会话历史'),
@@ -620,9 +666,13 @@ div:has(> [data-shell-overlay]):has(.cytisus-shell)>[data-side]{pointer-events:n
         })):h('p',{className:'cytisus-history-empty'},history==='archived'?'暂无归档会话':'暂无会话记录')
       ):null;
       const transcript=h('div',{className:'cytisus-chat-transcript',role:'log','aria-label':'研究会话消息'},
-        current?.messages.map((item,index)=>item.type==='assistant'&&index===current.messages.length-1&&item.text===result?.message
-          ?null:h(ChatTurn,{key:index,type:item.type,role:item.role},item.text)),
-        h(ExpertResponse,{research:scope}),
+        current?.messages.map((item,index)=>{
+          if(item.type==='assistant'&&index===current.messages.length-1&&item.text===result?.message)return null;
+          const saved=evidenceByMessage.current.get(item);
+          return saved?h(ExpertResponse,{key:index,research:{role,result:saved,locate:scope.locate}}):
+            h(ChatTurn,{key:index,type:item.type,role:item.role},item.text);
+        }),
+        h(ExpertResponse,{key:'latest-'+current?.messages.length,research:scope}),
         codebookProgress?.projectId===chats.projectId?h(ChatTurn,{type:'assistant',role:codebookProgress.role},
           h('div',{role:'status'},codebookProgress.progress.label+
             (codebookProgress.progress.total>0?` · 已读 ${codebookProgress.progress.completed} / ${codebookProgress.progress.total} 份`:''),
